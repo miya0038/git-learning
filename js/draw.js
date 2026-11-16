@@ -1,6 +1,6 @@
 
 // ===================================
-// 作戦線描画機能
+// 作戦線・矢印描画機能
 // マウス・タッチ操作に対応
 // ===================================
 
@@ -9,17 +9,35 @@ let eraseDrawing = false;
 
 let eraserLine = null;
 
-// 現在描画している線
+// 現在描画している線・矢印
 let line = null;
+let arrow = null;
+
+// 矢印描画モード
+let arrowMode = false;
 
 // ===================================
 // 作戦盤内部の座標を取得
 // ===================================
 
 function getDrawPosition() {
-  // 描画レイヤーを基準に座標を取得する
-  // コートの拡大縮小や位置調整にも対応
   return drawLayer.getRelativePointerPosition();
+}
+
+// ===================================
+// 描画した線・矢印を消しゴムで削除
+// ===================================
+
+function addEraseEvent(shape) {
+  shape.on("click tap", () => {
+    if (!eraseMode) return;
+
+    shape.destroy();
+
+    lines = lines.filter(item => item !== shape);
+
+    drawLayer.batchDraw();
+  });
 }
 
 // ===================================
@@ -30,7 +48,6 @@ stage.on("pointerdown", () => {
 
   const pos = getDrawPosition();
 
-  // 座標を取得できなかった場合は終了
   if (!pos) return;
 
   // 消しゴムモード
@@ -54,32 +71,55 @@ stage.on("pointerdown", () => {
     return;
   }
 
-  // 線描画モードでなければ終了
-  if (!drawMode) return;
+  // 通常の線・矢印モードでなければ終了
+  if (!drawMode && !arrowMode) return;
 
-  // 新しい線を描画
   isDrawing = true;
 
-  line = new Konva.Line({
-    points: [pos.x, pos.y],
-    stroke: "red",
-    strokeWidth: 4,
-    lineCap: "round",
-    lineJoin: "round",
-    listening: true
-  });
+  // 矢印描画モード
+  if (arrowMode) {
 
-  // 消しゴムモード中に線をタップしたら削除
-  line.on("click tap", () => {
-    if (!eraseMode) return;
+    arrow = new Konva.Arrow({
+      points: [pos.x, pos.y, pos.x, pos.y],
+      stroke: "red",
+      fill: "red",
+      strokeWidth: 4,
+      pointerLength: 15,
+      pointerWidth: 15,
+      lineCap: "round",
+      lineJoin: "round",
+      listening: true
+    });
 
-    line.destroy();
-  });
+    addEraseEvent(arrow);
 
-  drawLayer.add(line);
-  lines.push(line);
+    drawLayer.add(arrow);
+    lines.push(arrow);
 
-  drawLayer.batchDraw();
+    drawLayer.batchDraw();
+
+    return;
+  }
+
+  // 通常の線描画モード
+  if (drawMode) {
+
+    line = new Konva.Line({
+      points: [pos.x, pos.y],
+      stroke: "red",
+      strokeWidth: 4,
+      lineCap: "round",
+      lineJoin: "round",
+      listening: true
+    });
+
+    addEraseEvent(line);
+
+    drawLayer.add(line);
+    lines.push(line);
+
+    drawLayer.batchDraw();
+  }
 });
 
 // ===================================
@@ -107,17 +147,35 @@ stage.on("pointermove", () => {
     return;
   }
 
+  // 矢印を描画中
+  if (arrowMode && isDrawing && arrow) {
+
+    const start = arrow.points();
+
+    arrow.points([
+      start[0],
+      start[1],
+      pos.x,
+      pos.y
+    ]);
+
+    drawLayer.batchDraw();
+
+    return;
+  }
+
   // 通常の線を描画中
-  if (!drawMode || !isDrawing || !line) return;
+  if (drawMode && isDrawing && line) {
 
-  const points = line.points().concat([
-    pos.x,
-    pos.y
-  ]);
+    const points = line.points().concat([
+      pos.x,
+      pos.y
+    ]);
 
-  line.points(points);
+    line.points(points);
 
-  drawLayer.batchDraw();
+    drawLayer.batchDraw();
+  }
 });
 
 // ===================================
@@ -130,9 +188,38 @@ stage.on("pointerup pointercancel", () => {
   eraseDrawing = false;
 
   line = null;
+  arrow = null;
   eraserLine = null;
 
 });
+
+// ===================================
+// ON・OFFのボタン表示を更新
+// ===================================
+
+function updateDrawButtons() {
+
+  // 各ボタンを取得
+  const drawButton = document.getElementById("drawModeButton");
+  const arrowButton = document.getElementById("arrowModeButton");
+  const eraseButton = document.getElementById("eraseModeButton");
+
+  // 線描画ボタン
+  if (drawButton) {
+    drawButton.classList.toggle("mode-active", drawMode);
+  }
+
+  // 矢印描画ボタン
+  if (arrowButton) {
+    arrowButton.classList.toggle("mode-active", arrowMode);
+  }
+
+  // 消しゴムボタン
+  if (eraseButton) {
+    eraseButton.classList.toggle("mode-active", eraseMode);
+  }
+}
+
 
 // ===================================
 // 線描画モードのON/OFF
@@ -143,16 +230,33 @@ function toggleDrawMode() {
   drawMode = !drawMode;
 
   if (drawMode) {
-    // 線描画と消しゴムは同時に使わない
+    arrowMode = false;
     eraseMode = false;
-    alert("線描画モード ON");
-  } else {
-    alert("線描画モード OFF");
   }
+
+  updateDrawButtons();
 }
 
+
 // ===================================
-// 最後に描いた線を削除
+// 矢印描画モードのON/OFF
+// ===================================
+
+function toggleArrowMode() {
+
+  arrowMode = !arrowMode;
+
+  if (arrowMode) {
+    drawMode = false;
+    eraseMode = false;
+  }
+
+  updateDrawButtons();
+}
+
+
+// ===================================
+// 最後に描いた線・矢印を削除
 // ===================================
 
 function eraseLine() {
@@ -165,20 +269,22 @@ function eraseLine() {
   }
 }
 
+
 // ===================================
-// すべての作戦線を削除
+// すべての作戦線・矢印を削除
 // ===================================
 
 function clearLines() {
 
-  lines.forEach(line => {
-    line.destroy();
+  lines.forEach(item => {
+    item.destroy();
   });
 
   lines = [];
 
   drawLayer.batchDraw();
 }
+
 
 // ===================================
 // 消しゴムモードのON/OFF
@@ -190,8 +296,8 @@ function toggleEraseMode() {
 
   if (eraseMode) {
     drawMode = false;
-    alert("消しゴムモード ON");
-  } else {
-    alert("消しゴムモード OFF");
+    arrowMode = false;
   }
+
+  updateDrawButtons();
 }

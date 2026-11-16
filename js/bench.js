@@ -123,7 +123,7 @@ function updateBenchScroll() {
       myBenchScrollY;
 
     player.position({
-      x: 40,
+      x: 235,
       y: y
     });
 
@@ -146,7 +146,7 @@ function updateBenchScroll() {
 
 
     player.position({
-      x: 2115,
+      x: 1935,
       y: y
     });
 
@@ -180,7 +180,7 @@ stage.on("wheel", function (e) {
   // ========================================
   // 左側の味方ベンチ
   // ========================================
-  if (pointer.x >= 0 && pointer.x <= 100) {
+  if (pointer.x >= 200 && pointer.x <= 270) {
 
     if (myBenchPlayers.length > 20) {
 
@@ -202,7 +202,7 @@ stage.on("wheel", function (e) {
   // ========================================
   // 右側の相手ベンチ
   // ========================================
-  if (pointer.x >= 1800 && pointer.x <= 1950) {
+  if (pointer.x >= 1900 && pointer.x <= 1970) {
 
     if (enemyBenchPlayers.length > 15) {
 

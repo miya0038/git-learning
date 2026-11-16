@@ -2,189 +2,273 @@
 <html lang="ja">
 
 <head>
-  <!-- 文字コードをUTF-8に設定 -->
   <meta charset="UTF-8">
-  <!-- ビューポートを設定 -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <!-- ブラウザのタブに表示されるタイトル -->
   <title>作戦盤システム</title>
-
-  <!-- Webサイトの説明文 -->
-  <meta name="description" content="バスケットボールなど複数のスポーツに対応した作戦盤システムです。選手の配置や移動、作戦の記録などを簡単に操作できます。">
-
-  <!-- 検索エンジンに登録を許可 -->
+  <meta name="description" content="バスケットボールの作戦盤システムです。">
   <meta name="robots" content="index, follow">
 
-  <!-- サイトアイコン -->
   <link rel="icon" href="favicon.ico">
-
-  <!-- CSSファイルを読み込む -->
   <link rel="stylesheet" href="style.css">
 
+  <script src="https://unpkg.com/lucide@latest"></script>
 </head>
 
 <body>
 
-  <!-- ========================================
-     操作用メニューボタン
-     ======================================== -->
+  <!-- =========================
+       Word風タブメニュー
+  ========================= -->
 
-  <div class="menu">
+  <div class="ribbon-tabs">
 
-    <!-- オールコートに切り替えるボタン -->
-    <button onclick="changeCourt('full')">
-      オールコート
+    <button class="tab-button active" onclick="switchRibbonTab('switch', this)">
+      切替
     </button>
 
-    <!-- ハーフコートに切り替えるボタン -->
-    <button onclick="changeCourt('half')">
-      ハーフコート
+    <button class="tab-button" onclick="switchRibbonTab('formation', this)">
+      フォーメーション
     </button>
 
-
-    <!-- フォーメーションメニュー -->
-    <details class="formation-dropdown">
-
-      <!-- メニューを開くボタン -->
-      <summary>
-        フォーメーション ▼
-      </summary>
-
-      <div class="formation-content">
-
-        <!-- フォーメーション選択 -->
-        <button onclick="selectFormation()">
-          フォーメーション選択
-        </button>
-
-        <!-- フォーメーション一覧 -->
-        <div id="formationMenu" style="display:none;">
-          <div id="formationList"></div>
-
-          <button onclick="closeFormationMenu()">
-            閉じる
-          </button>
-        </div>
-
-        <!-- フォーメーション追加 -->
-        <button onclick="addFormation()">
-          フォーメーション追加
-        </button>
-
-        <!-- フォーメーション削除 -->
-        <button onclick="deleteFormation()">
-          フォーメーション削除
-        </button>
-
-      </div>
-
-    </details>
-
-
-    <!-- 直前に行った操作を取り消すボタン -->
-    <button onclick="undoMove()">
-      1つ前に戻る
+    <button class="tab-button" onclick="switchRibbonTab('draw', this)">
+      描画
     </button>
 
-    <!-- 作戦盤を初期状態に戻すボタン -->
-    <button onclick="resetBoard()">
-      リセット
+    <button class="tab-button" onclick="switchRibbonTab('player', this)">
+      選手操作
     </button>
 
+    <!-- 常に表示する操作ボタン -->
+    <div class="always-buttons">
 
+      <button class="tab-command" onclick="undoMove()">
+        <i data-lucide="undo-2"></i>
+        <span>1つ前に戻す</span>
+      </button>
 
+      <button class="tab-command" onclick="resetBoard()">
+        <i data-lucide="refresh-ccw"></i>
+        <span>リセット</span>
+      </button>
 
-    <!-- 描画メニュー -->
-    <details class="draw-dropdown">
+    </div>
 
-      <!-- メニューを開くボタン -->
-      <summary>
-        線描画 ▼
-      </summary>
+  </div>
 
-      <div class="draw-content">
+  <!-- =========================
+         切替タブ
+    ========================= -->
 
-        <!-- 線描画ON/OFF -->
-        <button onclick="toggleDrawMode()">
-          線描画ON/OFF
+  <div class="ribbon-panel active" id="switchPanel">
+
+    <div class="ribbon-group">
+
+      <div class="ribbon-buttons">
+
+        <button class="ribbon-command" onclick="changeCourt('full')">
+          <i data-lucide="maximize"></i>
+          <span>オールコート</span>
         </button>
 
-        <!-- 選択した線を1本削除 -->
-        <button onclick="eraseLine()">
-          🧹 1本消す
-        </button>
-
-        <!-- 線をすべて削除 -->
-        <button onclick="clearLines()">
-          ❌ 線を全削除
-        </button>
-
-        <!-- 消しゴムON/OFF -->
-        <button onclick="toggleEraseMode()">
-          🧽 消しゴム
+        <button class="ribbon-command" onclick="changeCourt('half')">
+          <i data-lucide="crop"></i>
+          <span>ハーフコート</span>
         </button>
 
       </div>
 
-    </details>
+      <span class="ribbon-label">コート切替</span>
 
+    </div>
 
-    <!-- 味方選手を1人追加するボタン -->
-    <button onclick="addMyPlayer()">
-      ➕味方追加
-    </button>
+  </div>
 
-    <!-- 相手選手を1人追加するボタン -->
-    <button onclick="addEnemyPlayer()">
-      ➕相手追加
-    </button>
+  <!-- =========================
+         フォーメーションタブ
+    ========================= -->
 
-    <!-- 選択している選手を削除するボタン -->
-    <button onclick="deleteSelectedPlayer()">
-      ➖選択選手削除
-    </button>
+  <div class="ribbon-panel" id="formationPanel">
+
+    <div class="ribbon-group">
+
+      <div class="ribbon-buttons">
+
+        <button class="ribbon-command" onclick="selectFormation()">
+          <i data-lucide="list"></i>
+          <span>フォーメーション選択</span>
+        </button>
+
+        <button class="ribbon-command" onclick="addFormation()">
+          <i data-lucide="plus"></i>
+          <span>フォーメーション追加</span>
+        </button>
+
+        <button class="ribbon-command" onclick="deleteFormation()">
+          <i data-lucide="trash-2"></i>
+          <span>フォーメーション削除</span>
+        </button>
+
+      </div>
+
+      <span class="ribbon-label">フォーメーション操作</span>
+
+    </div>
+
+    <!-- フォーメーション一覧 -->
+    <div id="formationMenu" style="display:none;">
+      <div id="formationList"></div>
+
+      <button onclick="closeFormationMenu()">
+        閉じる
+      </button>
+    </div>
+
+  </div>
+
+  <!-- =========================
+         描画タブ
+    ========================= -->
+
+  <div class="ribbon-panel" id="drawPanel">
+
+    <div class="ribbon-group">
+
+      <div class="ribbon-buttons">
+
+        <button id="drawModeButton" class="ribbon-command" onclick="toggleDrawMode()">
+          <i data-lucide="pencil-line"></i>
+          <span>線を描く</span>
+        </button>
+
+        <button id="arrowModeButton" class="ribbon-command" onclick="toggleArrowMode()">
+          <i data-lucide="arrow-up-right"></i>
+          <span>矢印を描く</span>
+        </button>
+
+        <button id="eraseModeButton" class="ribbon-command" onclick="toggleEraseMode()">
+          <i data-lucide="eraser"></i>
+          <span>消しゴム</span>
+        </button>
+
+        <button class="ribbon-command" onclick="clearLines()">
+          <i data-lucide="trash-2"></i>
+          <span>線を全削除</span>
+        </button>
+
+      </div>
+
+      <span class="ribbon-label">描画操作</span>
+
+    </div>
+
+  </div>
+
+  <!-- =========================
+         選手操作タブ
+    ========================= -->
+
+  <div class="ribbon-panel" id="playerPanel">
+
+    <div class="ribbon-group">
+
+      <div class="ribbon-buttons">
+
+        <button class="ribbon-command" onclick="addMyPlayer()">
+          <i data-lucide="user-plus"></i>
+          <span>味方追加</span>
+        </button>
+
+        <button class="ribbon-command" onclick="addEnemyPlayer()">
+          <i data-lucide="user-plus"></i>
+          <span>相手追加</span>
+        </button>
+
+        <button class="ribbon-command" onclick="deleteSelectedPlayer()">
+          <i data-lucide="user-minus"></i>
+          <span>選手削除</span>
+        </button>
+
+      </div>
+
+      <span class="ribbon-label">選手操作</span>
+
+    </div>
+
 
 
   </div>
 
-  <!-- ========================================
-     作戦盤を表示する場所
-     JavaScriptのKonva.jsを使って、
-     この中にコートや選手などを表示する
-     ======================================== -->
+  <!-- 作戦盤 -->
   <div id="container"></div>
 
-  <!-- ========================================
-     Konva.jsを読み込む
-     コートや選手などの図形を画面上に表示したり、
-     マウスで動かしたりするために使用する
-     ======================================== -->
+  <!-- JavaScript -->
   <script src="https://unpkg.com/konva@9/konva.min.js"></script>
 
-  <!-- ========================================
-     自分で作成したJavaScriptファイル
-     ======================================== -->
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 
-  <!-- システム全体の基本的な処理 -->
+  <!-- Firebase設定 -->
+  <script src="js/firebase.js"></script>
+
   <script src="js/script.js"></script>
-
-  <!-- 選手の追加・削除・移動などを管理 -->
   <script src="js/player.js"></script>
-
-  <!-- ベンチにいる選手などの処理を管理 -->
   <script src="js/bench.js"></script>
-
-  <!-- 線を描く・消すなどの処理を管理 -->
   <script src="js/draw.js"></script>
-
-  <!-- 録画・停止・再生などの処理を管理 -->
   <script src="js/record.js"></script>
-
-  <!-- コートの表示や切り替えなどを管理 -->
   <script src="js/court.js"></script>
 
 
+
+  <script>
+    // 保存済みフォーメーションを読み込む
+    loadFormations();
+  </script>
+
+  <script>
+
+    // =========================
+    // タブ切替処理
+    // =========================
+
+    function switchRibbonTab(tabName, clickedButton) {
+
+      // すべてのタブボタンを取得
+      const tabButtons =
+        document.querySelectorAll(".tab-button");
+
+      // すべてのパネルを取得
+      const panels =
+        document.querySelectorAll(".ribbon-panel");
+
+      // タブボタンの選択状態を解除
+      tabButtons.forEach(button => {
+        button.classList.remove("active");
+      });
+
+      // すべてのパネルを非表示
+      panels.forEach(panel => {
+        panel.classList.remove("active");
+      });
+
+      // 選択したタブをONにする
+      clickedButton.classList.add("active");
+
+      // 対応するパネルを表示
+      const selectedPanel =
+        document.getElementById(tabName + "Panel");
+
+      if (selectedPanel) {
+        selectedPanel.classList.add("active");
+      }
+    }
+
+    // アイコンを表示
+    lucide.createIcons();
+
+  </script>
 
 </body>
 

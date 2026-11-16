@@ -185,10 +185,10 @@ function drawCourt() {
   // 左ベンチ
   courtLayer.add(new Konva.Rect({
 
-    x: 5,
-    y: 0,
+    x: 200,
+    y: 50,
     width: 70,
-    height: 950,
+    height: 850,
     fill: "#eeeeee",
     stroke: "black"
 
@@ -198,10 +198,10 @@ function drawCourt() {
   // 右ベンチ
   courtLayer.add(new Konva.Rect({
 
-    x: 2080,
-    y: 0,
+    x: 1900,
+    y: 50,
     width: 70,
-    height: 950,
+    height: 850,
     fill: "#eeeeee",
     stroke: "black"
 

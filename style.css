@@ -1,5 +1,9 @@
 @charset "UTF-8";
 
+/* =========================
+   全体設定
+========================= */
+
 * {
   box-sizing: border-box;
 }
@@ -9,174 +13,394 @@ body {
   margin: 0;
   padding: 0;
   width: 100%;
-  min-height: 100%;
+  height: 100%;
 }
 
 body {
-  font-family: "Yu Gothic", sans-serif;
-  background: linear-gradient(135deg, #0f172a, #1e293b);
+  display: flex;
+  flex-direction: column;
+
+  font-family: "Yu Gothic", "Meiryo", sans-serif;
+
+  background: #E8E8E8;
   overflow: hidden;
 }
 
-.menu {
-  position: relative;
+/* =========================
+   リボン全体
+========================= */
+
+.ribbon {
   width: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 6px;
-  background: rgba(255, 255, 255, 0.95);
+  flex-shrink: 0;
+
+  background: #F3F3F3;
+  border-bottom: 1px solid #C8C8C8;
+
   z-index: 1000;
 }
 
-button {
-  background: linear-gradient(45deg, #ea580c, #f59e0b);
-  color: white;
+/* =========================
+   上部タブ
+========================= */
+
+.ribbon-tabs {
+  display: flex;
+  align-items: stretch;
+
+  height: 39px;
+  padding: 0 10px;
+
+  background: #F3F3F3;
+  border-bottom: 1px solid #D0D0D0;
+
+  gap: 5px;
+}
+
+.tab-button {
+  position: relative;
+
+  min-width: 75px;
+  height: 39px;
+
+  padding: 0 15px;
+
+  background: transparent;
+  color: #333333;
+
   border: none;
-  border-radius: 8px;
-  padding: 7px 9px;
-  min-height: 34px;
-  font-size: 12px;
-  font-weight: normal;
+  border-radius: 0;
+
+  font-family: inherit;
+  font-size: 13px;
+
   cursor: pointer;
+}
+
+/* タブのホバー */
+
+@media (hover: hover) {
+  .tab-button:hover {
+    background: #E5E5E5;
+  }
+}
+
+/* 選択中のタブ */
+
+.tab-button.active {
+  background: #FFFFFF;
+  color: #2563EB;
+
+  font-weight: bold;
+
+  border-top: 2px solid #2563EB;
+  border-left: 1px solid #D0D0D0;
+  border-right: 1px solid #D0D0D0;
+}
+
+/* =========================
+   リボンパネル
+========================= */
+
+.ribbon-panel {
+  display: none;
+  align-items: stretch;
+
+  min-height: 90px;
+  padding: 5px 10px 0;
+
+  background: #FFFFFF;
+}
+
+/* 選択中のパネルだけ表示 */
+
+.ribbon-panel.active {
+  display: flex;
+}
+
+/* =========================
+   グループ
+========================= */
+
+.ribbon-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+
+  min-width: 120px;
+  min-height: 85px;
+
+  padding: 3px 10px 0;
+
+  border-right: 1px solid #D0D0D0;
+}
+
+/* =========================
+   ボタンを並べる部分
+========================= */
+
+.ribbon-buttons {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+/* =========================
+   リボンのボタン
+========================= */
+
+.ribbon-command {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  gap: 5px;
+
+  min-width: 75px;
+  min-height: 65px;
+
+  padding: 5px;
+
+  background: transparent;
+  color: #333333;
+
+  border: 1px solid transparent;
+  border-radius: 4px;
+
+  font-family: inherit;
+  font-size: 12px;
+
+  cursor: pointer;
+  touch-action: manipulation;
+
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+/* アイコン */
+
+.ribbon-command svg {
+  width: 27px;
+  height: 27px;
+
+  stroke-width: 1.8;
+}
+
+/* ホバー */
+
+@media (hover: hover) {
+
+  .ribbon-command:hover {
+    background: #E2EDFA;
+    border-color: #B5CBE5;
+  }
+
+}
+
+/* 押したとき */
+
+.ribbon-command:active {
+  background: #D1E3F5;
+}
+
+/* グループ名 */
+
+.ribbon-label {
+  display: block;
+
+  width: 100%;
+  padding: 4px 0;
+
+  color: #666666;
+
+  font-size: 11px;
+  text-align: center;
+}
+
+/* =========================
+   ONになっているボタン
+========================= */
+
+.mode-active {
+  background-color: #2563EB !important;
+  color: #FFFFFF !important;
+  border-color: #2563EB !important;
+}
+
+/* ONのアイコン */
+
+.mode-active svg {
+  color: #FFFFFF !important;
+  stroke: #FFFFFF !important;
+}
+
+/* =========================
+   フォーメーション一覧
+========================= */
+
+#formationMenu {
+  position: absolute;
+
+  top: 100%;
+  left: 10px;
+
+  z-index: 2000;
+
+  min-width: 210px;
+  padding: 8px;
+
+  background: #FFFFFF;
+  border: 1px solid #C8C8C8;
+  border-radius: 4px;
+
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+/* =========================
+   通常ボタン
+========================= */
+
+button {
+  font-family: inherit;
   touch-action: manipulation;
 }
 
-@media (hover: hover) {
-  button:hover {
-    transform: translateY(-2px);
-  }
+/* 削除系ボタン */
+
+#formationPanel button[onclick="deleteFormation()"],
+#drawPanel button[onclick="clearLines()"],
+#playerPanel button[onclick="deleteSelectedPlayer()"] {
+  color: #C62828;
 }
+
+/* =========================
+   入力欄
+========================= */
 
 input {
   padding: 8px;
   width: min(200px, 100%);
-  border-radius: 10px;
-  border: 1px solid #ccc;
+
+  border-radius: 4px;
+  border: 1px solid #BBBBBB;
+
   font-size: 16px;
 }
 
+/* =========================
+   作戦盤
+========================= */
+
 #container {
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  height: calc(100dvh - 52px);
+
   overflow: hidden;
   touch-action: none;
 
-  /* 背景色 */
   background-color: #E8E8E8;
-
   background-repeat: no-repeat;
   background-position: center;
   background-size: contain;
 }
 
-@media (min-width: 1025px) {
-  .menu {
-    gap: 8px;
-    padding: 8px;
-  }
-
-  button {
-    padding: 8px 12px;
-    font-size: 13px;
-  }
-}
+/* =========================
+   iPad横向き
+========================= */
 
 @media (orientation: landscape) and (max-height: 600px) {
-  .menu {
-    gap: 3px;
-    padding: 3px;
+
+  .ribbon-tabs {
+    height: 34px;
   }
 
-  button {
-    min-height: 28px;
-    padding: 3px 6px;
+  .tab-button {
+    height: 34px;
+    min-width: 65px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+
+  .ribbon-panel {
+    min-height: 68px;
+    padding: 3px 5px 0;
+  }
+
+  .ribbon-group {
+    min-width: 85px;
+    min-height: 65px;
+    padding: 2px 5px 0;
+  }
+
+  .ribbon-command {
+    min-width: 60px;
+    min-height: 48px;
+    padding: 3px;
     font-size: 10px;
   }
 
-  #container {
-    min-height: 160px;
+  .ribbon-command svg {
+    width: 21px;
+    height: 21px;
+  }
+
+  .ribbon-label {
+    font-size: 9px;
+    padding: 2px 0;
+  }
+
+}
+
+/* =========================
+   常に表示する操作ボタン
+========================= */
+
+.always-buttons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+
+  margin-left: auto;
+  padding-left: 10px;
+}
+
+.tab-command {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+
+  padding: 7px 12px;
+
+  background: #FFFFFF;
+  color: #333333;
+
+  border: 1px solid #C8C8C8;
+  border-radius: 5px;
+
+  font-size: 12px;
+  white-space: nowrap;
+
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.tab-command svg {
+  width: 18px;
+  height: 18px;
+}
+
+@media (hover: hover) {
+  .tab-command:hover {
+    background: #E2EDFA;
+    border-color: #B5CBE5;
   }
 }
 
-
-/* フォーメーションのメニュー */
-.formation-dropdown {
-  display: inline-block;
-  position: relative;
-}
-
-/* メニューを開くボタン */
-.formation-dropdown summary {
-  cursor: pointer;
-  list-style: none;
-  padding: 8px 14px;
-  border-radius: 5px;
-  background: #e2e8f0;
-  color: #222;
-  font-size: 14px;
-  font-weight: bold;
-}
-
-/* メニューの中身 */
-.formation-content {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: 1000;
-  min-width: 180px;
-  padding: 8px;
-  background: white;
-  border: 1px solid #ccc;
-  border-radius: 5px;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
-}
-
-/* メニュー内のボタン */
-.formation-content button {
-  display: block;
-  width: 100%;
-  margin: 5px 0;
-}
-
-
-/* 描画メニュー */
-.draw-dropdown {
-  display: inline-block;
-  position: relative;
-}
-
-/* メニューを開くボタン */
-.draw-dropdown summary {
-  cursor: pointer;
-  list-style: none;
-  padding: 8px 14px;
-  border-radius: 5px;
-  background: #e2e8f0;
-  color: #222;
-  font-size: 14px;
-  font-weight: bold;
-}
-
-/* メニューの中身 */
-.draw-content {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: 1000;
-  min-width: 180px;
-  padding: 8px;
-  background: white;
-  border: 1px solid #ccc;
-  border-radius: 5px;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.2);
-}
-
-/* メニュー内のボタン */
-.draw-content button {
-  display: block;
-  width: 100%;
-  margin: 5px 0;
+.tab-command:active {
+  background: #D1E3F5;
 }

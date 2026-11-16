@@ -125,6 +125,7 @@ function drawPlayers() {
     player.setAttr("initialPlayer", true);
     player.setAttr("initialNumber", i + 1);
     player.setAttr("team", "my");
+    player.setAttr("syncId", "initial-my-" + (i + 1));
 
     initialMyPlayers[i + 1] = player;
   }
@@ -147,6 +148,7 @@ function drawPlayers() {
     player.setAttr("initialPlayer", true);
     player.setAttr("initialNumber", i + 1);
     player.setAttr("team", "enemy");
+    player.setAttr("syncId", "initial-enemy-" + (i + 1));
 
     // 初期選手を番号ごとに保存
     initialEnemyPlayers[i + 1] = player;
@@ -201,6 +203,18 @@ function drawPlayers() {
 
   // コートレイヤーに追加
   courtLayer.add(ball);
+
+  // ボールの移動もリアルタイム同期する
+  ball.on("dragmove", () => {
+    scheduleBoardSync();
+  });
+
+  ball.on("dragend", () => {
+    scheduleBoardSync();
+  });
+
+  // 初期選手とボールの作成後にFirebase同期を開始
+  initializeBoardSync();
 }
 
 
@@ -232,11 +246,11 @@ function addMyPlayer() {
   // ===================================
 
   const player = createPlayer(
-    35,          // X座標
-    benchTopY - 100,   // Y座標
-    number,      // 背番号
-    name,        // 名前
-    "#ea580c"    // 味方選手の色
+    230,                // X座標
+    benchTopY - 1000,   // Y座標
+    number,            // 背番号
+    name,              // 名前
+    "#ea580c"        // 味方選手の色
   );
 
 
@@ -266,6 +280,9 @@ function addMyPlayer() {
 
   updateBenchScroll();
 
+
+  // 追加した選手をFirebaseへ送信
+  scheduleBoardSync();
 
   // 画面を更新する
   courtLayer.draw();
@@ -325,6 +342,9 @@ function addEnemyPlayer() {
 
   // ベンチ選手の位置を更新
   updateBenchScroll();
+
+  // 追加した選手をFirebaseへ送信
+  scheduleBoardSync();
 
   // 作戦盤を再描画する
   courtLayer.draw();
@@ -406,6 +426,10 @@ function deleteSelectedPlayer() {
 
   // ベンチ表示を更新
   updateBench();
+
+  // 削除した選手をFirebaseへ反映
+  scheduleBoardSync();
+
 }
 
 
@@ -553,6 +577,9 @@ function deleteFormation() {
   // formations配列から1つ削除
   formations.splice(index, 1);
 
+  // 削除後の状態をブラウザに保存
+  saveFormations();
+
 
   // フォーメーション一覧を更新
   updateFormationList();
@@ -630,7 +657,7 @@ function addFormation() {
 
   const name = prompt("フォーメーション名を入力してください");
 
-  if (name === null || name === "") {
+  if (name === null || name.trim() === "") {
     return;
   }
 
@@ -646,17 +673,124 @@ function addFormation() {
     y: ball.y()
   };
 
+  // フォーメーションを追加
   formations.push({
-    name: name,
-    positions: positions
+    name: name.trim(),
+    positions: positions,
+    ballPosition: ballPosition
   });
+
+  // ブラウザに保存
+  saveFormations();
 
   // 一覧を更新
   updateFormationList();
 
-  alert("「" + name + "」を追加しました");
+  alert("「" + name + "」を保存しました");
 
   console.log("追加したフォーメーション：", formations);
 
 }
 
+// ===================================
+// フォーメーションをブラウザに保存
+// ===================================
+
+function saveFormations() {
+
+  localStorage.setItem(
+    "savedFormations",
+    JSON.stringify(formations)
+  );
+
+  console.log("フォーメーションを保存しました");
+}
+
+
+// ===================================
+// 保存したフォーメーションを読み込み
+// ===================================
+
+function loadFormations() {
+
+  const savedData = localStorage.getItem("savedFormations");
+
+  if (savedData === null) {
+    return;
+  }
+
+  try {
+
+    const savedFormations = JSON.parse(savedData);
+
+    if (Array.isArray(savedFormations)) {
+
+      // 現在の配列に保存データを読み込む
+      formations.splice(
+        0,
+        formations.length,
+        ...savedFormations
+      );
+
+      // フォーメーション一覧を更新
+      updateFormationList();
+
+      console.log("フォーメーションを読み込みました");
+
+    }
+
+  } catch (error) {
+
+    console.error("フォーメーションの読み込みに失敗しました", error);
+
+  }
+
+}
+
+// ===================================
+// フォーメーション一覧を更新
+// ===================================
+function updateFormationList() {
+  const list = document.getElementById("formationList");
+  if (!list) return;
+
+  list.innerHTML = "";
+
+  if (formations.length === 0) {
+    list.textContent = "保存されているフォーメーションはありません";
+    return;
+  }
+
+  formations.forEach((formation, index) => {
+    const button = document.createElement("button");
+    button.textContent = formation.name || "フォーメーション" + (index + 1);
+
+    button.onclick = function () {
+      formation.positions.forEach((position, i) => {
+        if (players[i]) {
+          players[i].position({ x: position.x, y: position.y });
+        }
+      });
+
+      if (formation.ballPosition && ball) {
+        ball.position({
+          x: formation.ballPosition.x,
+          y: formation.ballPosition.y
+        });
+      }
+
+      courtLayer.batchDraw();
+      closeFormationMenu();
+    };
+
+    list.appendChild(button);
+  });
+}
+
+// ===================================
+// フォーメーション一覧を閉じる
+// ===================================
+function closeFormationMenu() {
+  const menu = document.getElementById("formationMenu");
+  if (menu) menu.style.display = "none";
+}

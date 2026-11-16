@@ -263,6 +263,12 @@ function createPlayer(x, y, number, name, color) {
 
     });
 
+    // Firebase同期用のIDと選手情報を保存
+    group.setAttr("syncId", createBoardSyncId());
+    group.setAttr("playerNumber", String(number));
+    group.setAttr("playerName", String(name));
+    group.setAttr("playerColor", color);
+
     // 選手ごとの初期位置を保存
     group.setAttr("initialX", x);
     group.setAttr("initialY", y);
@@ -421,6 +427,13 @@ function createPlayer(x, y, number, name, color) {
             newNumber + "\n" + newName
         );
 
+        // Firebase同期用の選手情報も更新
+        group.setAttr("playerNumber", String(newNumber));
+        group.setAttr("playerName", String(newName));
+        number = newNumber;
+        name = newName;
+        scheduleBoardSync();
+
 
         // ===================================
         // 画面を更新
@@ -463,6 +476,9 @@ function createPlayer(x, y, number, name, color) {
     // 選手の移動中
     // ===================================
     group.on("dragmove", () => {
+
+        // ドラッグ中の位置をFirebaseへ送信（短い間隔でまとめて送信）
+        scheduleBoardSync();
 
         if (isRecording) {
             recordings.push({
@@ -666,6 +682,9 @@ function createPlayer(x, y, number, name, color) {
 
         // ベンチの位置を更新
         updateBenchScroll();
+
+        // 移動・選手交換後の状態をFirebaseへ送信
+        scheduleBoardSync();
 
         // 再描画
         courtLayer.batchDraw();
