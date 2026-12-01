@@ -114,11 +114,10 @@ function updateBenchScroll() {
   // 味方ベンチ
   // ===================================
 
-
   myBenchPlayers.forEach((player, index) => {
 
     const y =
-      benchTopY +
+      80 +
       index * benchScrollSpeed +
       myBenchScrollY;
 
@@ -127,10 +126,8 @@ function updateBenchScroll() {
       y: y
     });
 
-    // ベンチの範囲内だけ表示
     player.visible(y >= minY && y <= maxY);
   });
-
 
   // ===================================
   // 相手ベンチ
@@ -138,19 +135,16 @@ function updateBenchScroll() {
 
   enemyBenchPlayers.forEach((player, index) => {
 
-    let y =
-      benchTopY +
+    const y =
+      80 +
       index * benchScrollSpeed +
       enemyBenchScrollY;
-
-
 
     player.position({
       x: 1935,
       y: y
     });
 
-    // ベンチの範囲内だけ表示
     player.visible(y >= minY && y <= maxY);
   });
 
@@ -158,7 +152,6 @@ function updateBenchScroll() {
   courtLayer.batchDraw();
   benchLayer.batchDraw();
 }
-
 
 
 // ========================================

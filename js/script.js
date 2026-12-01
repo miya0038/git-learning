@@ -521,18 +521,12 @@ function createPlayer(x, y, number, name, color) {
         let targetPlayer = null;
 
         for (const other of players) {
-            if (other === group) continue;
 
-            // ベンチの選手は交換相手にしない
-            if (
-                myBenchPlayers.includes(other) ||
-                enemyBenchPlayers.includes(other)
-            ) {
-                continue;
-            }
+            if (other === group) continue;
 
             const dx = endX - other.x();
             const dy = endY - other.y();
+
             const distance = Math.sqrt(dx * dx + dy * dy);
 
             if (distance < 50) {
@@ -541,26 +535,52 @@ function createPlayer(x, y, number, name, color) {
             }
         }
 
+
         // ===================================
         // 10人制限
-        // 交換相手がいない場合だけ判定する
+        // 味方5人・相手5人・合計10人
         // ===================================
 
-        const isMovingFromBench =
-            (wasMyBench && endX > 100) ||
-            (wasEnemyBench && endX < 1800);
+        // コート上の味方選手数
+        const myCourtPlayers = players.filter(player =>
+            player.getAttr("team") === "my" &&
+            !myBenchPlayers.includes(player) &&
+            !enemyBenchPlayers.includes(player)
+        );
 
+        // コート上の相手選手数
+        const enemyCourtPlayers = players.filter(player =>
+            player.getAttr("team") === "enemy" &&
+            !myBenchPlayers.includes(player) &&
+            !enemyBenchPlayers.includes(player)
+        );
+
+        // ベンチからコートへ移動するか確認
+        const isMovingFromBench =
+            (wasMyBench && endX > 270) ||
+            (wasEnemyBench && endX < 1900);
+
+        // チームごとの人数制限
+        const isTeamLimitReached =
+            (wasMyBench && myCourtPlayers.length >= 5) ||
+            (wasEnemyBench && enemyCourtPlayers.length >= 5);
+
+        // 合計人数制限
+        const isTotalLimitReached =
+            myCourtPlayers.length + enemyCourtPlayers.length >= 10;
+
+        // 人数制限を確認
         if (
             !targetPlayer &&
             isMovingFromBench &&
-            courtPlayers.length >= 10
+            (isTeamLimitReached || isTotalLimitReached)
         ) {
             group.position({
                 x: startX,
                 y: startY
             });
 
-            alert("コート上には最大10人までしか配置できません。");
+            alert("コート上には味方5人・相手5人の合計10人までしか配置できません。");
 
             updateBenchScroll();
             courtLayer.batchDraw();
@@ -589,59 +609,85 @@ function createPlayer(x, y, number, name, color) {
         // ===================================
         if (targetPlayer) {
 
-            const otherX = targetPlayer.x();
-            const otherY = targetPlayer.y();
+            // ===================================
+            // 同じベンチ内で交換する場合
+            // ===================================
 
-            // 追加選手が初めてコートに入る場合、
-            // 交換相手の位置をリセット位置として保存する
             if (
-                !group.getAttr("initialPlayer") &&
-                (wasMyBench || wasEnemyBench) &&
-                group.getAttr("resetX") === undefined
+                wasMyBench &&
+                myBenchPlayers.includes(targetPlayer)
             ) {
-                group.setAttr("resetX", otherX);
-                group.setAttr("resetY", otherY);
-            }
+                const index1 = myBenchPlayers.indexOf(group);
+                const index2 = myBenchPlayers.indexOf(targetPlayer);
 
-            // ドラッグした選手を交換相手の位置へ移動
-            group.position({
-                x: otherX,
-                y: otherY
-            });
+                // ベンチ配列の順番を入れ替える
+                [myBenchPlayers[index1], myBenchPlayers[index2]] =
+                    [myBenchPlayers[index2], myBenchPlayers[index1]];
 
-            // 交換相手をドラッグ開始位置へ移動
-            targetPlayer.position({
-                x: startX,
-                y: startY
-            });
-
-            // ドラッグした選手をベンチ配列から削除
-            myBenchPlayers = myBenchPlayers.filter(
-                p => p !== group
-            );
-
-            enemyBenchPlayers = enemyBenchPlayers.filter(
-                p => p !== group
-            );
-
-            // 初期選手とベンチから交換した場合、
-            // 初期選手を元のベンチへ戻す
-            if (
-                targetPlayer.getAttr("initialPlayer") &&
-                (wasMyBench || wasEnemyBench)
+            } else if (
+                wasEnemyBench &&
+                enemyBenchPlayers.includes(targetPlayer)
             ) {
+                const index1 = enemyBenchPlayers.indexOf(group);
+                const index2 = enemyBenchPlayers.indexOf(targetPlayer);
+
+                // ベンチ配列の順番を入れ替える
+                [enemyBenchPlayers[index1], enemyBenchPlayers[index2]] =
+                    [enemyBenchPlayers[index2], enemyBenchPlayers[index1]];
+
+            } else {
+
+                // ===================================
+                // ベンチとコートの選手を交換する場合
+                // ===================================
+
+                const otherX = targetPlayer.x();
+                const otherY = targetPlayer.y();
+
+                if (
+                    !group.getAttr("initialPlayer") &&
+                    (wasMyBench || wasEnemyBench) &&
+                    group.getAttr("resetX") === undefined
+                ) {
+                    group.setAttr("resetX", otherX);
+                    group.setAttr("resetY", otherY);
+                }
+
+                group.position({
+                    x: otherX,
+                    y: otherY
+                });
+
+                targetPlayer.position({
+                    x: startX,
+                    y: startY
+                });
+
                 myBenchPlayers = myBenchPlayers.filter(
-                    p => p !== targetPlayer
+                    p => p !== group
                 );
 
                 enemyBenchPlayers = enemyBenchPlayers.filter(
-                    p => p !== targetPlayer
+                    p => p !== group
                 );
 
-                if (wasMyBench) {
-                    myBenchPlayers.push(targetPlayer);
-                } else if (wasEnemyBench) {
-                    enemyBenchPlayers.push(targetPlayer);
+                if (
+                    targetPlayer.getAttr("initialPlayer") &&
+                    (wasMyBench || wasEnemyBench)
+                ) {
+                    myBenchPlayers = myBenchPlayers.filter(
+                        p => p !== targetPlayer
+                    );
+
+                    enemyBenchPlayers = enemyBenchPlayers.filter(
+                        p => p !== targetPlayer
+                    );
+
+                    if (wasMyBench) {
+                        myBenchPlayers.push(targetPlayer);
+                    } else if (wasEnemyBench) {
+                        enemyBenchPlayers.push(targetPlayer);
+                    }
                 }
             }
 
@@ -688,6 +734,7 @@ function createPlayer(x, y, number, name, color) {
 
         // 再描画
         courtLayer.batchDraw();
+        benchLayer.batchDraw();
     });
 
 

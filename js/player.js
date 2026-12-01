@@ -3,194 +3,209 @@
 // ===================================
 let initialMyPlayers = {};
 let initialEnemyPlayers = {};
+// Firebase同期の二重起動を防ぐ
+let boardSyncStarted = false;
+
+
+
+// ===================================
+// 比率から選手の座標を計算
+// ===================================
+
+function getPositionByRatio(xRatio, yRatio) {
+  return {
+    x: stageWidth * xRatio,
+    y: stageHeight * yRatio
+  };
+}
+
+
 
 // ===================================
 // 初期選手配置処理
 // 味方5人、相手5人、ボールを生成
 // ===================================
 
-
-
 function drawPlayers() {
 
-  // iPad用かPC用かを判定
-  const isIPad = window.innerWidth <= 1100;
+  // 初期選手の保存データを初期化
+  // すでに存在する選手は重複して作成しない
+  initialMyPlayers = {};
+  initialEnemyPlayers = {};
+
+  // 既存の初期選手を確認
+  const existingMyPlayers = players.filter(player =>
+    player.getAttr("initialPlayer") &&
+    player.getAttr("team") === "my"
+  );
+
+  const existingEnemyPlayers = players.filter(player =>
+    player.getAttr("initialPlayer") &&
+    player.getAttr("team") === "enemy"
+  );
+
+  // ===================================
+  // 比率から選手の座標を計算
+  // ===================================
+
+  function getPositionByRatio(xRatio, yRatio) {
+    return {
+      x: stageWidth * xRatio,
+      y: stageHeight * yRatio
+    };
+  }
+
+  // ===================================
+  // コートごとの初期配置
+  // ===================================
 
   let myPositions;
   let enemyPositions;
 
-  // ===================================
-  // オールコートの初期配置
-  // ===================================
   if (currentCourt === "full") {
 
-    if (isIPad) {
-      // iPad用：味方
-      myPositions = [
-        { x: 790, y: 440 }, // 味方1
-        { x: 650, y: 200 }, // 味方2
-        { x: 650, y: 750 }, // 味方3
-        { x: 200, y: 60 }, // 味方4
-        { x: 200, y: 890 }  // 味方5
-      ];
+    // オールコート：味方
+    myPositions = [
+      getPositionByRatio(0.410, 0.500),
+      getPositionByRatio(0.360, 0.211),
+      getPositionByRatio(0.360, 0.789),
+      getPositionByRatio(0.225, 0.100),
+      getPositionByRatio(0.225, 0.900)
+    ];
 
-      // iPad用：相手
-      enemyPositions = [
-        { x: 700, y: 440 }, // 相手1
-        { x: 590, y: 250 }, // 相手2
-        { x: 590, y: 700 }, // 相手3
-        { x: 200, y: 140 }, // 相手4
-        { x: 200, y: 800 }  // 相手5
-      ];
-
-    } else {
-      // PC用：味方
-      myPositions = [
-        { x: 780, y: 460 }, // 味方1
-        { x: 600, y: 200 }, // 味方2
-        { x: 600, y: 750 }, // 味方3
-        { x: 210, y: 110 }, // 味方4
-        { x: 210, y: 830 }  // 味方5
-      ];
-
-      // PC用：相手
-      enemyPositions = [
-        { x: 700, y: 460 }, // 相手1
-        { x: 560, y: 265 }, // 相手2
-        { x: 560, y: 680 }, // 相手3
-        { x: 210, y: 190 }, // 相手4
-        { x: 210, y: 750 }  // 相手5
-      ];
-    }
+    // オールコート：相手
+    enemyPositions = [
+      getPositionByRatio(0.370, 0.500),
+      getPositionByRatio(0.335, 0.270),
+      getPositionByRatio(0.320, 0.750),
+      getPositionByRatio(0.225, 0.170),
+      getPositionByRatio(0.225, 0.825)
+    ];
 
   } else {
 
-    // ===================================
-    // ハーフコートの初期配置
-    // ===================================
-    if (isIPad) {
-      // iPad用：味方
-      myPositions = [
-        { x: 1050, y: 280 },
-        { x: 620, y: 390 },
-        { x: 1500, y: 390 },
-        { x: 300, y: 830 },
-        { x: 1840, y: 830 }
-      ];
+    // ハーフコート：味方
+    myPositions = [
+      getPositionByRatio(0.488, 0.316),
+      getPositionByRatio(0.288, 0.411),
+      getPositionByRatio(0.698, 0.411),
+      getPositionByRatio(0.130, 0.832),
+      getPositionByRatio(0.860, 0.832)
+    ];
 
-      // iPad用：相手
-      enemyPositions = [
-        { x: 1050, y: 350 },
-        { x: 650, y: 450 },
-        { x: 1470, y: 460 },
-        { x: 400, y: 830 },
-        { x: 1750, y: 830 }
-      ];
+    // ハーフコート：相手
+    enemyPositions = [
+      getPositionByRatio(0.488, 0.389),
+      getPositionByRatio(0.307, 0.474),
+      getPositionByRatio(0.684, 0.474),
+      getPositionByRatio(0.172, 0.832),
+      getPositionByRatio(0.823, 0.832)
+    ];
+  }
 
-    } else {
-      // PC用：味方
-      myPositions = [
-        { x: 1050, y: 300 },
-        { x: 620, y: 390 },
-        { x: 1500, y: 390 },
-        { x: 280, y: 790 },
-        { x: 1850, y: 790 }
-      ];
+  // ===================================
+  // 味方選手を作成
+  // ===================================
 
-      // PC用：相手
-      enemyPositions = [
-        { x: 1050, y: 370 },
-        { x: 660, y: 450 },
-        { x: 1470, y: 450 },
-        { x: 370, y: 790 },
-        { x: 1770, y: 790 }
-      ];
+  for (let i = 0; i < 5; i++) {
+
+    const number = i + 1;
+
+    let player = existingMyPlayers.find(p =>
+      p.getAttr("initialNumber") === number
+    );
+
+    // 存在しない場合だけ新しく作成
+    if (!player) {
+      player = createPlayer(
+        myPositions[i].x,
+        myPositions[i].y,
+        number,
+        "自" + number,
+        "#ea580c"
+      );
     }
-  }
-
-
-  // ===================================
-  // 味方選手を個別に配置
-  // ===================================
-  for (let i = 0; i < 5; i++) {
-
-    const player = createPlayer(
-      myPositions[i].x,
-      myPositions[i].y,
-      i + 1,
-      "自" + (i + 1),
-      "#ea580c"
-    );
 
     player.setAttr("initialPlayer", true);
-    player.setAttr("initialNumber", i + 1);
+    player.setAttr("initialNumber", number);
     player.setAttr("team", "my");
-    player.setAttr("syncId", "initial-my-" + (i + 1));
+    player.setAttr("syncId", "initial-my-" + number);
 
-    initialMyPlayers[i + 1] = player;
+    initialMyPlayers[number] = player;
   }
 
+
   // ===================================
-  // 相手選手を個別に配置
+  // 相手選手を作成
   // ===================================
+
   for (let i = 0; i < 5; i++) {
 
-    // 選手を作成して変数に保存
-    const player = createPlayer(
-      enemyPositions[i].x,
-      enemyPositions[i].y,
-      i + 1,
-      "相" + (i + 1),
-      "#2563eb"
+    const number = i + 1;
+
+    let player = existingEnemyPlayers.find(p =>
+      p.getAttr("initialNumber") === number
     );
 
-    // 最初からいる選手として登録
-    player.setAttr("initialPlayer", true);
-    player.setAttr("initialNumber", i + 1);
-    player.setAttr("team", "enemy");
-    player.setAttr("syncId", "initial-enemy-" + (i + 1));
+    // 存在しない場合だけ新しく作成
+    if (!player) {
+      player = createPlayer(
+        enemyPositions[i].x,
+        enemyPositions[i].y,
+        number,
+        "相" + number,
+        "#2563eb"
+      );
+    }
 
-    // 初期選手を番号ごとに保存
-    initialEnemyPlayers[i + 1] = player;
+    player.setAttr("initialPlayer", true);
+    player.setAttr("initialNumber", number);
+    player.setAttr("team", "enemy");
+    player.setAttr("syncId", "initial-enemy-" + number);
+
+    initialEnemyPlayers[number] = player;
   }
 
+
+  // ===================================
+  // PC・iPadの判定
+  // ===================================
+
+  const isIPad = /iPad|Macintosh/.test(navigator.userAgent)
+    && navigator.maxTouchPoints > 1;
 
   // ===================================
   // ボールの初期配置
   // ===================================
 
-  // PC用・iPad用の位置を設定
   let ballX;
   let ballY;
 
-  // オールコート
   if (currentCourt === "full") {
 
     if (isIPad) {
-      // iPad用：オールコート
       ballX = 770;
       ballY = 395;
     } else {
-      // PC用：オールコート
       ballX = 750;
       ballY = 415;
     }
 
   } else {
 
-    // ハーフコート
     if (isIPad) {
-      // iPad用：ハーフコート
       ballX = 1000;
       ballY = 300;
     } else {
-      // PC用：ハーフコート
       ballX = 1000;
       ballY = 320;
     }
   }
 
-  // バスケットボールを作成
+  // ===================================
+  // ボールを作成
+  // ===================================
+
   ball = new Konva.Circle({
     x: ballX,
     y: ballY,
@@ -201,10 +216,9 @@ function drawPlayers() {
     draggable: true
   });
 
-  // コートレイヤーに追加
   courtLayer.add(ball);
 
-  // ボールの移動もリアルタイム同期する
+  // ボールの移動をリアルタイム同期
   ball.on("dragmove", () => {
     scheduleBoardSync();
   });
@@ -213,9 +227,20 @@ function drawPlayers() {
     scheduleBoardSync();
   });
 
-  // 初期選手とボールの作成後にFirebase同期を開始
-  initializeBoardSync();
+  // ===================================
+  // Firebase同期を一度だけ開始
+  // ===================================
+
+  if (!boardSyncStarted) {
+    initializeBoardSync();
+    boardSyncStarted = true;
+  }
+
 }
+
+// 初期選手とボールの作成後にFirebase同期を開始
+initializeBoardSync();
+
 
 
 
@@ -227,66 +252,38 @@ function drawPlayers() {
 
 function addMyPlayer() {
 
-  // 味方選手の背番号を入力する
+  // 背番号を入力
   const number = prompt("味方の背番号");
-
-  // 「キャンセル」が押された場合は処理を終了する
   if (number === null) return;
 
-
-  // 味方選手の名前を入力する
+  // 名前を入力
   const name = prompt("味方の名前");
-
-  // 「キャンセル」が押された場合は処理を終了する
   if (name === null) return;
 
+  // ベンチの現在の人数から追加位置を計算
+  const playerX = 35;
+  const playerY = benchTopY + (myBenchPlayers.length * benchScrollSpeed);
 
-  // ===================================
-  // 選手を作成する
-  // ===================================
-
+  // 選手を作成
   const player = createPlayer(
-    230,                // X座標
-    benchTopY - 1000,   // Y座標
-    number,            // 背番号
-    name,              // 名前
-    "#ea580c"        // 味方選手の色
+    playerX,
+    playerY + benchScrollSpeed,
+    number,
+    name,
+    "#ea580c"
   );
 
-
-  // 味方ベンチの配列に追加する
+  // ベンチ配列に追加
   myBenchPlayers.push(player);
 
-
-  // ===================================
-  // 15人を超えた場合
-  // 一番下の選手が見える位置までスクロールする
-  // ===================================
-
-  if (myBenchPlayers.length > benchVisiblePlayers) {
-
-    const maxScroll =
-      (myBenchPlayers.length - benchVisiblePlayers) *
-      benchScrollSpeed;
-
-    myBenchScrollY = -maxScroll;
-
-  }
-
-
-  // ===================================
-  // ベンチの位置と表示状態を更新
-  // ===================================
-
+  // 表示位置を更新
   updateBenchScroll();
 
-
-  // 追加した選手をFirebaseへ送信
+  // Firebase同期
   scheduleBoardSync();
 
-  // 画面を更新する
+  // 再描画
   courtLayer.draw();
-
 }
 
 
@@ -297,60 +294,39 @@ function addMyPlayer() {
 
 function addEnemyPlayer() {
 
-  // 相手選手の背番号を入力してもらう
+  // 背番号を入力
   const number = prompt("相手の背番号");
-
-  // キャンセルされた場合は処理を終了する
   if (number === null) return;
 
-  // 相手選手の名前を入力してもらう
+  // 名前を入力
   const name = prompt("相手の名前");
-
-  // キャンセルされた場合は処理を終了する
   if (name === null) return;
 
-  // PC用かiPad用かを判定
-  const isIPad = window.innerWidth <= 1100;
+  // ベンチの現在の人数から追加位置を計算
+  const playerX = 2115;
+  const playerY = benchTopY + (enemyBenchPlayers.length * benchScrollSpeed);
 
-  // 選手を追加する位置
-  const playerX = isIPad ? 2115 : 2115;
-
-  // 入力された情報を使って相手選手を作成する
+  // 選手を作成
   const player = createPlayer(
-    playerX,        // 選手のX座標
-    enemyBenchY, // 現在の相手ベンチのY座標
-    number,      // 入力された背番号
-    name,        // 入力された名前
-    "#2563eb"    // 相手の色
+    playerX,
+    playerY,
+    number,
+    name,
+    "#2563eb"
   );
 
-  // 相手ベンチ選手の配列に保存
+  // ベンチ配列に追加
   enemyBenchPlayers.push(player);
 
-  // 次に追加する選手の位置を50下にずらす
-  enemyBenchY += 50;
-
-  // 15人を超えた場合は一番下までスクロールする
-  if (enemyBenchPlayers.length > 15) {
-
-    const maxScroll =
-      (enemyBenchPlayers.length - 15) * benchScrollSpeed;
-
-    enemyBenchScrollY = -maxScroll;
-
-  }
-
-  // ベンチ選手の位置を更新
+  // 表示位置を更新
   updateBenchScroll();
 
-  // 追加した選手をFirebaseへ送信
+  // Firebase同期
   scheduleBoardSync();
 
-  // 作戦盤を再描画する
+  // 再描画
   courtLayer.draw();
-
 }
-
 
 // ===================================
 // 選択中の選手削除
@@ -360,17 +336,9 @@ function deleteSelectedPlayer() {
 
   // 選手が選択されていない場合
   if (selectedPlayer == null) {
-
-    // 選手を選択するようにメッセージを表示する
     alert("選手を選択してください");
-
-    // 処理を終了する
     return;
   }
-
-  // -----------------------------------
-  // ベンチ選手の場合はベンチ配列からも削除する
-  // -----------------------------------
 
   // 味方ベンチから削除
   myBenchPlayers = myBenchPlayers.filter(
@@ -382,54 +350,26 @@ function deleteSelectedPlayer() {
     player => player !== selectedPlayer
   );
 
-  // -----------------------------------
   // players配列から削除
-  // -----------------------------------
-
   players = players.filter(
     player => player !== selectedPlayer
   );
 
-  // -----------------------------------
   // 作戦盤から削除
-  // -----------------------------------
-
   selectedPlayer.destroy();
 
   // 選択中の選手を解除
   selectedPlayer = null;
 
-  // -----------------------------------
-  // ベンチの表示位置を詰める
-  // -----------------------------------
-
-  myBenchPlayers.forEach((player, index) => {
-    player.position({
-      x: 35,
-      y: 100 + (index * 50)
-    });
-  });
-
-  enemyBenchPlayers.forEach((player, index) => {
-    player.position({
-      x: 1880,
-      y: 100 + (index * 50)
-    });
-  });
-
   // ベンチの位置を更新
-  myBenchY = 100 + (myBenchPlayers.length * 50);
-  enemyBenchY = 100 + (enemyBenchPlayers.length * 50);
+  updateBenchScroll();
 
-  // 作戦盤を再描画
+  // 再描画
   courtLayer.draw();
+  benchLayer.draw();
 
-  // ベンチ表示を更新
-  updateBench();
-
-  // 削除した選手をFirebaseへ反映
+  // Firebase同期
   scheduleBoardSync();
-
 }
 
 
@@ -577,7 +517,7 @@ function deleteFormation() {
   // formations配列から1つ削除
   formations.splice(index, 1);
 
-  // 削除後の状態をブラウザに保存
+  // 削除後の状態をFirebaseに保存
   saveFormations();
 
 
@@ -644,6 +584,11 @@ function selectFormation() {
 
   // 再描画
   courtLayer.batchDraw();
+
+  // Firebaseに選択した配置を同期
+  scheduleBoardSync();
+
+  console.log("選択したフォーメーションを同期しました");
 }
 
 
@@ -680,10 +625,10 @@ function addFormation() {
     ballPosition: ballPosition
   });
 
-  // ブラウザに保存
+  // Firebaseに保存
   saveFormations();
 
-  // 一覧を更新
+  // フォーメーション一覧を更新
   updateFormationList();
 
   alert("「" + name + "」を保存しました");
@@ -692,60 +637,59 @@ function addFormation() {
 
 }
 
+
 // ===================================
-// フォーメーションをブラウザに保存
+// フォーメーションをFirebaseに保存
 // ===================================
+
+const formationsRef = database.ref("boards/default/formations");
 
 function saveFormations() {
 
-  localStorage.setItem(
-    "savedFormations",
-    JSON.stringify(formations)
-  );
+  formationsRef.set(formations)
+    .then(() => {
+      console.log("フォーメーションをFirebaseに保存しました");
+    })
+    .catch((error) => {
+      console.error("フォーメーションの保存に失敗しました", error);
+    });
 
-  console.log("フォーメーションを保存しました");
 }
 
 
 // ===================================
-// 保存したフォーメーションを読み込み
+// Firebaseからフォーメーションを読み込み
+// リアルタイム同期
 // ===================================
 
 function loadFormations() {
 
-  const savedData = localStorage.getItem("savedFormations");
+  formationsRef.on("value", (snapshot) => {
 
-  if (savedData === null) {
-    return;
-  }
-
-  try {
-
-    const savedFormations = JSON.parse(savedData);
+    const savedFormations = snapshot.val();
 
     if (Array.isArray(savedFormations)) {
 
-      // 現在の配列に保存データを読み込む
       formations.splice(
         0,
         formations.length,
         ...savedFormations
       );
 
-      // フォーメーション一覧を更新
-      updateFormationList();
+    } else {
 
-      console.log("フォーメーションを読み込みました");
+      formations.splice(0, formations.length);
 
     }
 
-  } catch (error) {
+    updateFormationList();
 
-    console.error("フォーメーションの読み込みに失敗しました", error);
+    console.log("フォーメーション一覧を更新しました");
 
-  }
+  });
 
 }
+
 
 // ===================================
 // フォーメーション一覧を更新

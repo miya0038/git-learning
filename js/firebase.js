@@ -21,7 +21,15 @@ firebase.initializeApp(firebaseConfig);
 
 const database = firebase.database();
 const auth = firebase.auth();
-const boardRef = database.ref("boards/default");
+
+// 作戦盤全体
+const boardRootRef = database.ref("boards/default");
+
+// 作戦盤の状態（選手・ボールなど）
+const boardRef = boardRootRef.child("state");
+
+// 接続中の端末情報
+const presenceRef = boardRootRef.child("presence");
 
 // Firebaseの匿名認証が完了してから同期を開始する
 const firebaseReady = auth.signInAnonymously()
@@ -36,8 +44,6 @@ const firebaseReady = auth.signInAnonymously()
 // ===================================
 // 作戦盤リアルタイム同期
 // ===================================
-
-let boardSyncStarted = false;
 let applyingRemoteBoard = false;
 let boardSyncTimer = null;
 
@@ -144,6 +150,13 @@ function applyBoardSyncData(data) {
     Object.entries(remotePlayers).forEach(([syncId, remotePlayer]) => {
       let player = players.find(p => p.getAttr("syncId") === syncId);
 
+      console.log(
+        "Firebase受信位置:",
+        syncId,
+        remotePlayer.x,
+        remotePlayer.y
+      );
+
       // この端末にまだ存在しない選手を新しく作成
       if (!player) {
         const color = remotePlayer.color ||
@@ -215,6 +228,22 @@ function applyBoardSyncData(data) {
       updateBenchScroll();
     }
 
+    console.log("ベンチ更新後の選手位置");
+
+    players.forEach(player => {
+      console.log(
+        player.getAttr("syncId"),
+        player.x(),
+        player.y(),
+        "ベンチ:",
+        myBenchPlayers.includes(player)
+          ? "味方"
+          : enemyBenchPlayers.includes(player)
+            ? "相手"
+            : "コート"
+      );
+    });
+
     // ボールの位置を反映
     if (data.ball && ball && !ball.isDragging()) {
       ball.position({
@@ -223,41 +252,95 @@ function applyBoardSyncData(data) {
       });
     }
 
+    // 再描画
     courtLayer.batchDraw();
+
+    // Firebaseに配置を送信
+    scheduleBoardSync();
     benchLayer.batchDraw();
   } finally {
     applyingRemoteBoard = false;
   }
 }
 
-// 初期配置が作られた後にFirebase同期を開始
+// ===================================
+// 作戦盤リアルタイム同期の開始
+// ===================================
+
 async function initializeBoardSync() {
+
   if (boardSyncStarted) return;
 
   try {
+
     await firebaseReady;
 
-    // 初期配置が重複して初期データを上書きしないよう、
-    // 既存データがない場合だけ最初の端末の配置を登録する
-    const result = await boardRef.transaction((currentData) => {
+    // フォーメーションのリアルタイム同期を開始
+    loadFormations();
+
+    // この端末専用の接続ID
+    const myPresenceRef = presenceRef.push();
+
+    // 切断されたらFirebase側で自動削除
+    await myPresenceRef.onDisconnect().remove();
+
+    // 接続情報を登録
+    // 最後の端末が閉じられた後の初回起動なら、
+    // 前回の作戦盤データを初期化する
+    const result = await boardRootRef.transaction((currentData) => {
+
+      currentData = currentData || {};
+
+      currentData.presence = currentData.presence || {};
+
+      const connectedDevices = Object.keys(currentData.presence);
+
+      // 接続中の端末が存在しない場合
+      if (connectedDevices.length === 0) {
+        currentData.state = null;
+      }
+
+      // この端末を接続中として登録
+      currentData.presence[myPresenceRef.key] = true;
+
+      return currentData;
+
+    });
+
+    if (!result.committed) {
+      throw new Error("端末の接続登録に失敗しました");
+    }
+
+    // 初期データがない場合だけ登録
+    await boardRef.transaction((currentData) => {
+
       if (currentData === null) {
         return getBoardSyncData();
       }
+
       return currentData;
+
     });
 
     boardSyncStarted = true;
 
-    // Firebase上の変更を受け取り、選手とボールの位置を反映
+    // Firebaseの変更を受け取る
     boardRef.on("value", (snapshot) => {
+
       const data = snapshot.val();
+
       if (data) {
         applyBoardSyncData(data);
       }
+
     });
 
     console.log("作戦盤リアルタイム同期を開始しました");
+
   } catch (error) {
+
     console.error("作戦盤同期の開始に失敗しました:", error);
+
   }
+
 }
