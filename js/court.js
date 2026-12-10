@@ -64,8 +64,8 @@ halfCourtImage.onerror = () => {
 
 
 // 画像ファイルを読み込む
-fullCourtImage.src = "./basketball-court.svg";
-halfCourtImage.src = "./half-court.svg";
+fullCourtImage.src = "./images/basketball-court.svg";
+halfCourtImage.src = "./images/half-court.svg";
 
 
 
