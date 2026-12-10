@@ -404,3 +404,171 @@ input {
 .tab-command:active {
   background: #D1E3F5;
 }
+
+
+/* =========================
+   ログイン画面
+========================= */
+
+#loginScreen {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  width: 100%;
+  min-height: 0;
+  padding: 20px;
+}
+
+.login-box {
+  width: 100%;
+  max-width: 380px;
+
+  padding: 35px;
+
+  background: #FFFFFF;
+  border: 1px solid #D0D0D0;
+  border-radius: 10px;
+
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+}
+
+.login-box h2 {
+  margin: 0 0 10px;
+
+  color: #333333;
+  font-size: 24px;
+  text-align: center;
+}
+
+.login-box>p {
+  margin-bottom: 25px;
+
+  color: #666666;
+  font-size: 13px;
+  text-align: center;
+}
+
+.login-box label {
+  display: block;
+  margin: 15px 0 6px;
+
+  color: #333333;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.login-box input {
+  width: 100%;
+  max-width: none;
+  padding: 12px;
+
+  border: 1px solid #BBBBBB;
+  border-radius: 5px;
+
+  font-size: 15px;
+}
+
+.login-box button {
+  width: 100%;
+  margin-top: 25px;
+  padding: 12px;
+
+  background: #2563EB;
+  color: #FFFFFF;
+
+  border: none;
+  border-radius: 5px;
+
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.login-box button:hover {
+  background: #1D4ED8;
+}
+
+#loginError {
+  color: #C62828;
+  font-size: 13px;
+  text-align: center;
+}
+
+/* =========================
+   ログイン後の作戦盤
+========================= */
+
+#appContent {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+
+  min-height: 0;
+  width: 100%;
+}
+
+/* 新規登録画面 */
+#registerScreen {
+  width: 100%;
+  min-height: 100vh;
+  display: none;
+  justify-content: center;
+  align-items: center;
+  background-color: #E8E8E8;
+}
+
+#registerScreen .login-box {
+  width: 320px;
+  padding: 30px;
+  background-color: white;
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+/* アカウント操作ボタン */
+.always-buttons {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+
+/* アカウントメニュー */
+.account-dropdown {
+  position: relative;
+}
+
+.account-menu {
+  display: none;
+  position: absolute;
+  top: 100%;
+  right: 0;
+  min-width: 160px;
+  background: white;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.15);
+  z-index: 1000;
+  padding: 5px;
+}
+
+.account-menu.show {
+  display: block;
+}
+
+.account-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 10px;
+  border: none;
+  background: white;
+  cursor: pointer;
+  text-align: left;
+}
+
+.account-menu button:hover {
+  background: #eee;
+}

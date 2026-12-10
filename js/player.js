@@ -86,20 +86,20 @@ function drawPlayers() {
 
     // ハーフコート：味方
     myPositions = [
-      getPositionByRatio(0.488, 0.316),
-      getPositionByRatio(0.288, 0.411),
-      getPositionByRatio(0.698, 0.411),
-      getPositionByRatio(0.130, 0.832),
-      getPositionByRatio(0.860, 0.832)
+      getPositionByRatio(0.500, 0.165),
+      getPositionByRatio(0.275, 0.411),
+      getPositionByRatio(0.725, 0.411),
+      getPositionByRatio(0.225, 0.772),
+      getPositionByRatio(0.780, 0.772)
     ];
 
     // ハーフコート：相手
     enemyPositions = [
-      getPositionByRatio(0.488, 0.389),
+      getPositionByRatio(0.510, 0.280),
       getPositionByRatio(0.307, 0.474),
       getPositionByRatio(0.684, 0.474),
-      getPositionByRatio(0.172, 0.832),
-      getPositionByRatio(0.823, 0.832)
+      getPositionByRatio(0.277, 0.772),
+      getPositionByRatio(0.740, 0.772)
     ];
   }
 
@@ -227,21 +227,9 @@ function drawPlayers() {
     scheduleBoardSync();
   });
 
-  // ===================================
-  // Firebase同期を一度だけ開始
-  // ===================================
 
-  if (!boardSyncStarted) {
-    initializeBoardSync();
-    boardSyncStarted = true;
-  }
 
 }
-
-// 初期選手とボールの作成後にFirebase同期を開始
-initializeBoardSync();
-
-
 
 
 
@@ -261,7 +249,7 @@ function addMyPlayer() {
   if (name === null) return;
 
   // ベンチの現在の人数から追加位置を計算
-  const playerX = 35;
+  const playerX = 235;
   const playerY = benchTopY + (myBenchPlayers.length * benchScrollSpeed);
 
   // 選手を作成
@@ -642,7 +630,7 @@ function addFormation() {
 // フォーメーションをFirebaseに保存
 // ===================================
 
-const formationsRef = database.ref("boards/default/formations");
+const formationsRef = boardRootRef.child("formations");
 
 function saveFormations() {
 

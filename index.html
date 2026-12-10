@@ -3,6 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
+  <meta name="google-site-verification" content="M4QcGgx4L0vUWfHA1M7yYSSdSE5ZOS9c0nkfJwKj-uQ">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
   <title>作戦盤システム</title>
@@ -17,190 +18,268 @@
 
 <body>
 
-  <!-- =========================
+
+  <!-- ログイン画面 -->
+  <div id="loginScreen">
+    <div class="login-box">
+      <h2>作戦盤システム</h2>
+      <p>利用するにはログインしてください</p>
+
+      <form onsubmit="loginWithEmail(event)">
+        <label for="loginEmail">メールアドレス</label>
+        <input type="email" id="loginEmail" placeholder="メールアドレス" required>
+
+        <label for="loginPassword">パスワード</label>
+        <input type="password" id="loginPassword" placeholder="パスワード" required>
+
+        <button type="submit" id="loginButton">ログイン</button>
+        <p id="loginError"></p>
+      </form>
+
+      <button type="button" onclick="showRegisterScreen()">
+        新規登録
+      </button>
+    </div>
+  </div>
+
+  <!-- 新規登録画面 -->
+  <div id="registerScreen" style="display: none;">
+    <div class="login-box">
+      <h2>新規登録</h2>
+      <p>アカウントを作成してください</p>
+
+      <form onsubmit="registerWithEmail(event)">
+        <label for="registerEmail">メールアドレス</label>
+        <input type="email" id="registerEmail" placeholder="メールアドレス" required>
+
+        <label for="registerPassword">パスワード</label>
+        <input type="password" id="registerPassword" placeholder="6文字以上" minlength="6" required>
+
+        <button type="submit" id="registerButton">
+          アカウントを作成
+        </button>
+
+        <p id="registerError"></p>
+      </form>
+
+      <button type="button" onclick="showLoginScreen()">
+        ログイン画面に戻る
+      </button>
+    </div>
+  </div>
+
+
+  <!-- ログイン後に表示する作戦盤 -->
+  <div id="appContent" style="display: none;">
+
+    <!-- =========================
        Word風タブメニュー
   ========================= -->
 
-  <div class="ribbon-tabs">
+    <div class="ribbon-tabs">
 
-    <button class="tab-button active" onclick="switchRibbonTab('switch', this)">
-      切替
-    </button>
 
-    <button class="tab-button" onclick="switchRibbonTab('formation', this)">
-      フォーメーション
-    </button>
-
-    <button class="tab-button" onclick="switchRibbonTab('draw', this)">
-      描画
-    </button>
-
-    <button class="tab-button" onclick="switchRibbonTab('player', this)">
-      選手操作
-    </button>
-
-    <!-- 常に表示する操作ボタン -->
-    <div class="always-buttons">
-
-      <button class="tab-command" onclick="undoMove()">
-        <i data-lucide="undo-2"></i>
-        <span>1つ前に戻す</span>
+      <button class="tab-button active" onclick="switchRibbonTab('switch', this)">
+        切替
       </button>
 
-      <button class="tab-command" onclick="resetBoard()">
-        <i data-lucide="refresh-ccw"></i>
-        <span>リセット</span>
+      <button class="tab-button" onclick="switchRibbonTab('formation', this)">
+        フォーメーション
       </button>
+
+      <button class="tab-button" onclick="switchRibbonTab('draw', this)">
+        描画
+      </button>
+
+      <button class="tab-button" onclick="switchRibbonTab('player', this)">
+        選手操作
+      </button>
+
+      <!-- 常に表示する操作ボタン -->
+      <div class="always-buttons">
+
+        <button class="tab-command" onclick="undoMove()">
+          <i data-lucide="undo-2"></i>
+          <span>1つ前に戻す</span>
+        </button>
+
+        <button class="tab-command" onclick="resetBoard()">
+          <i data-lucide="refresh-ccw"></i>
+          <span>リセット</span>
+        </button>
+
+        <!-- ハンバーガーメニュー -->
+        <div class="account-dropdown">
+          <button class="tab-command" onclick="toggleAccountMenu()">
+            <i data-lucide="menu"></i>
+          </button>
+
+          <div id="accountMenu" class="account-menu">
+            <button onclick="logout()">
+              <i data-lucide="log-out"></i>
+              <span>ログアウト</span>
+            </button>
+
+            <button onclick="deleteMyAccount()">
+              <i data-lucide="user-round-x"></i>
+              <span>アカウント削除</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
 
     </div>
 
-  </div>
-
-  <!-- =========================
+    <!-- =========================
          切替タブ
     ========================= -->
 
-  <div class="ribbon-panel active" id="switchPanel">
+    <div class="ribbon-panel active" id="switchPanel">
 
-    <div class="ribbon-group">
+      <div class="ribbon-group">
 
-      <div class="ribbon-buttons">
+        <div class="ribbon-buttons">
 
-        <button class="ribbon-command" onclick="changeCourt('full')">
-          <i data-lucide="maximize"></i>
-          <span>オールコート</span>
-        </button>
+          <button class="ribbon-command" onclick="changeCourt('full')">
+            <i data-lucide="maximize"></i>
+            <span>オールコート</span>
+          </button>
 
-        <button class="ribbon-command" onclick="changeCourt('half')">
-          <i data-lucide="crop"></i>
-          <span>ハーフコート</span>
-        </button>
+          <button class="ribbon-command" onclick="changeCourt('half')">
+            <i data-lucide="crop"></i>
+            <span>ハーフコート</span>
+          </button>
+
+        </div>
+
+        <span class="ribbon-label">コート切替</span>
 
       </div>
 
-      <span class="ribbon-label">コート切替</span>
-
     </div>
 
-  </div>
-
-  <!-- =========================
+    <!-- =========================
          フォーメーションタブ
     ========================= -->
 
-  <div class="ribbon-panel" id="formationPanel">
+    <div class="ribbon-panel" id="formationPanel">
 
-    <div class="ribbon-group">
+      <div class="ribbon-group">
 
-      <div class="ribbon-buttons">
+        <div class="ribbon-buttons">
 
-        <button class="ribbon-command" onclick="selectFormation()">
-          <i data-lucide="list"></i>
-          <span>フォーメーション選択</span>
-        </button>
+          <button class="ribbon-command" onclick="selectFormation()">
+            <i data-lucide="list"></i>
+            <span>フォーメーション選択</span>
+          </button>
 
-        <button class="ribbon-command" onclick="addFormation()">
-          <i data-lucide="plus"></i>
-          <span>フォーメーション追加</span>
-        </button>
+          <button class="ribbon-command" onclick="addFormation()">
+            <i data-lucide="plus"></i>
+            <span>フォーメーション追加</span>
+          </button>
 
-        <button class="ribbon-command" onclick="deleteFormation()">
-          <i data-lucide="trash-2"></i>
-          <span>フォーメーション削除</span>
-        </button>
+          <button class="ribbon-command" onclick="deleteFormation()">
+            <i data-lucide="trash-2"></i>
+            <span>フォーメーション削除</span>
+          </button>
+
+        </div>
+
+        <span class="ribbon-label">フォーメーション操作</span>
 
       </div>
 
-      <span class="ribbon-label">フォーメーション操作</span>
+      <!-- フォーメーション一覧 -->
+      <div id="formationMenu" style="display:none;">
+        <div id="formationList"></div>
+
+        <button onclick="closeFormationMenu()">
+          閉じる
+        </button>
+      </div>
 
     </div>
 
-    <!-- フォーメーション一覧 -->
-    <div id="formationMenu" style="display:none;">
-      <div id="formationList"></div>
-
-      <button onclick="closeFormationMenu()">
-        閉じる
-      </button>
-    </div>
-
-  </div>
-
-  <!-- =========================
+    <!-- =========================
          描画タブ
     ========================= -->
 
-  <div class="ribbon-panel" id="drawPanel">
+    <div class="ribbon-panel" id="drawPanel">
 
-    <div class="ribbon-group">
+      <div class="ribbon-group">
 
-      <div class="ribbon-buttons">
+        <div class="ribbon-buttons">
 
-        <button id="drawModeButton" class="ribbon-command" onclick="toggleDrawMode()">
-          <i data-lucide="pencil-line"></i>
-          <span>線を描く</span>
-        </button>
+          <button id="drawModeButton" class="ribbon-command" onclick="toggleDrawMode()">
+            <i data-lucide="pencil-line"></i>
+            <span>線を描く</span>
+          </button>
 
-        <button id="arrowModeButton" class="ribbon-command" onclick="toggleArrowMode()">
-          <i data-lucide="arrow-up-right"></i>
-          <span>矢印を描く</span>
-        </button>
+          <button id="arrowModeButton" class="ribbon-command" onclick="toggleArrowMode()">
+            <i data-lucide="arrow-up-right"></i>
+            <span>矢印を描く</span>
+          </button>
 
-        <button id="eraseModeButton" class="ribbon-command" onclick="toggleEraseMode()">
-          <i data-lucide="eraser"></i>
-          <span>消しゴム</span>
-        </button>
+          <button id="eraseModeButton" class="ribbon-command" onclick="toggleEraseMode()">
+            <i data-lucide="eraser"></i>
+            <span>消しゴム</span>
+          </button>
 
-        <button class="ribbon-command" onclick="clearLines()">
-          <i data-lucide="trash-2"></i>
-          <span>線を全削除</span>
-        </button>
+          <button class="ribbon-command" onclick="clearLines()">
+            <i data-lucide="trash-2"></i>
+            <span>線を全削除</span>
+          </button>
+
+        </div>
+
+        <span class="ribbon-label">描画操作</span>
 
       </div>
 
-      <span class="ribbon-label">描画操作</span>
-
     </div>
 
-  </div>
-
-  <!-- =========================
+    <!-- =========================
          選手操作タブ
     ========================= -->
 
-  <div class="ribbon-panel" id="playerPanel">
+    <div class="ribbon-panel" id="playerPanel">
 
-    <div class="ribbon-group">
+      <div class="ribbon-group">
 
-      <div class="ribbon-buttons">
+        <div class="ribbon-buttons">
 
-        <button class="ribbon-command" onclick="addMyPlayer()">
-          <i data-lucide="user-plus"></i>
-          <span>味方追加</span>
-        </button>
+          <button class="ribbon-command" onclick="addMyPlayer()">
+            <i data-lucide="user-plus"></i>
+            <span>味方追加</span>
+          </button>
 
-        <button class="ribbon-command" onclick="addEnemyPlayer()">
-          <i data-lucide="user-plus"></i>
-          <span>相手追加</span>
-        </button>
+          <button class="ribbon-command" onclick="addEnemyPlayer()">
+            <i data-lucide="user-plus"></i>
+            <span>相手追加</span>
+          </button>
 
-        <button class="ribbon-command" onclick="deleteSelectedPlayer()">
-          <i data-lucide="user-minus"></i>
-          <span>選手削除</span>
-        </button>
+          <button class="ribbon-command" onclick="deleteSelectedPlayer()">
+            <i data-lucide="user-minus"></i>
+            <span>選手削除</span>
+          </button>
+
+        </div>
+
+        <span class="ribbon-label">選手操作</span>
 
       </div>
 
-      <span class="ribbon-label">選手操作</span>
+
 
     </div>
 
-
+    <!-- 作戦盤 -->
+    <div id="container"></div>
 
   </div>
+  <!-- appContent 終了 -->
 
-  <!-- 作戦盤 -->
-  <div id="container"></div>
 
   <!-- JavaScript -->
   <script src="https://unpkg.com/konva@9/konva.min.js"></script>
@@ -221,11 +300,6 @@
   <script src="js/court.js"></script>
 
 
-
-  <script>
-    // 保存済みフォーメーションを読み込む
-    loadFormations();
-  </script>
 
   <script>
 

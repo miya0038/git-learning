@@ -288,9 +288,9 @@ function drawCourt() {
   // ベンチ選手が表示範囲からはみ出さないようにする
   benchLayer.clip({
     x: 0,
-    y: 80,
+    y: 50,
     width: stageWidth,
-    height: 760
+    height: 900
   });
 
   // ===================================
@@ -498,7 +498,52 @@ function resetBoard() {
     initialEnemyPlayers = {};
   }
 
+  // ===================================
+  // 交代でコートに入った選手を元のベンチへ戻す
+  // ===================================
 
+  players.forEach(player => {
+
+    const benchTeam = player.getAttr("resetBenchTeam");
+
+    // 味方ベンチ出身の選手
+    if (benchTeam === "my") {
+
+      myBenchPlayers = myBenchPlayers.filter(
+        p => p !== player
+      );
+
+      enemyBenchPlayers = enemyBenchPlayers.filter(
+        p => p !== player
+      );
+
+      myBenchPlayers.push(player);
+    }
+
+    // 相手ベンチ出身の選手
+    else if (benchTeam === "enemy") {
+
+      myBenchPlayers = myBenchPlayers.filter(
+        p => p !== player
+      );
+
+      enemyBenchPlayers = enemyBenchPlayers.filter(
+        p => p !== player
+      );
+
+      enemyBenchPlayers.push(player);
+    }
+
+    // 元のベンチ情報をリセット
+    if (benchTeam) {
+      player.setAttr("resetBenchTeam", undefined);
+
+      // 古いコート位置情報も削除
+      player.setAttr("resetX", undefined);
+      player.setAttr("resetY", undefined);
+    }
+
+  });
 
   // ===================================
   // コート上にいる追加選手のリセット位置を保存
@@ -626,10 +671,11 @@ function resetBoard() {
 
 
   // ===================================
-  // 追加選手を保存した位置に戻す
+  // 追加選手を保存した位置に正確に戻す
   // ===================================
 
   addedPlayerPositions.forEach(item => {
+
     const player = item.player;
 
     // ベンチにいる選手は対象外
@@ -645,69 +691,22 @@ function resetBoard() {
       player.moveTo(courtLayer);
     }
 
-    // 保存していた位置を取得
-    let targetX = item.x;
-    let targetY = item.y;
-
-    // 他のコート上の選手と重なるか確認
-    function isOverlapping(x, y) {
-      return players.some(other => {
-        if (other === player) return false;
-
-        // ベンチの選手は判定しない
-        if (
-          myBenchPlayers.includes(other) ||
-          enemyBenchPlayers.includes(other)
-        ) {
-          return false;
-        }
-
-        const dx = x - other.x();
-        const dy = y - other.y();
-
-        return Math.sqrt(dx * dx + dy * dy) < 55;
-      });
-    }
-
-    // 重なる場合は、周囲の空いている位置を探す
-    if (isOverlapping(targetX, targetY)) {
-      let found = false;
-
-      for (let radius = 60; radius <= 300 && !found; radius += 60) {
-        for (let angle = 0; angle < 360; angle += 30) {
-          const radian = angle * Math.PI / 180;
-
-          const x = item.x + Math.cos(radian) * radius;
-          const y = item.y + Math.sin(radian) * radius;
-
-          if (!isOverlapping(x, y)) {
-            targetX = x;
-            targetY = y;
-            found = true;
-            break;
-          }
-        }
-      }
-
-      // 空き位置が見つからない場合は元の保存位置を使う
-      if (!found) {
-        console.warn("追加選手の空き位置が見つかりませんでした");
-      }
-    }
-
-    // 空いている位置へ配置
+    // 保存していた位置に正確に戻す
     player.position({
-      x: targetX,
-      y: targetY
+      x: item.x,
+      y: item.y
     });
 
+    // 選手を表示
     player.visible(true);
 
     // players配列への重複登録を防ぐ
     if (!players.includes(player)) {
       players.push(player);
     }
+
   });
+
 
 
 
@@ -731,8 +730,70 @@ function resetBoard() {
     ball.position({ x: ballX, y: ballY });
   }
 
-  // ベンチ選手の位置を再調整
+  // ===================================
+  // ベンチ選手をベンチ内へ戻す
+  // ===================================
+
+  // ベンチ選手のレイヤーと位置を再調整
   updateBenchScroll();
+
+  // ===================================
+  // 再描画
+  // ===================================
+
+  updateBenchScroll();
+
+  courtLayer.draw();
+  benchLayer.draw();
+  drawLayer.draw();
+
+  console.log("===== リセット後のベンチ配列と座標 =====");
+
+  console.log(
+    "味方ベンチ:",
+    myBenchPlayers.map(player => ({
+      number: player.getAttr("playerNumber"),
+      x: player.x(),
+      y: player.y()
+    }))
+  );
+
+  console.log(
+    "相手ベンチ:",
+    enemyBenchPlayers.map(player => ({
+      number: player.getAttr("playerNumber"),
+      x: player.x(),
+      y: player.y()
+    }))
+  );
+
+  // ===================================
+  // リセット後のベンチ登録状態を確認
+  // ===================================
+
+  console.log("===== リセット後の味方ベンチ =====");
+
+  myBenchPlayers.forEach((player, index) => {
+    console.log({
+      index: index,
+      number: player.getAttr("playerNumber"),
+      x: player.x(),
+      y: player.y(),
+      visible: player.visible()
+    });
+  });
+
+  console.log("===== リセット後の相手ベンチ =====");
+
+  enemyBenchPlayers.forEach((player, index) => {
+    console.log({
+      index: index,
+      number: player.getAttr("playerNumber"),
+      x: player.x(),
+      y: player.y(),
+      visible: player.visible()
+    });
+  });
 
   // ===================================
   // 画面を再描画

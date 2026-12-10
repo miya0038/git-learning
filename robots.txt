@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sports-board-system.web.app/sitemap.xml

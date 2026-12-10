@@ -22,8 +22,26 @@ firebase.initializeApp(firebaseConfig);
 const database = firebase.database();
 const auth = firebase.auth();
 
+// ===================================
+// 作戦盤IDの取得
+// ===================================
+
+// URLから作戦盤IDを取得
+const urlParams = new URLSearchParams(window.location.search);
+
+const boardId = urlParams.get("board") || "default";
+
+// Firebaseで使用できない文字をチェック
+if (!/^[a-zA-Z0-9_-]+$/.test(boardId)) {
+  throw new Error("作戦盤IDが正しくありません");
+}
+
+// ===================================
+// 作戦盤ごとのFirebase保存先
+// ===================================
+
 // 作戦盤全体
-const boardRootRef = database.ref("boards/default");
+const boardRootRef = database.ref("boards/" + boardId);
 
 // 作戦盤の状態（選手・ボールなど）
 const boardRef = boardRootRef.child("state");
@@ -31,15 +49,151 @@ const boardRef = boardRootRef.child("state");
 // 接続中の端末情報
 const presenceRef = boardRootRef.child("presence");
 
-// Firebaseの匿名認証が完了してから同期を開始する
-const firebaseReady = auth.signInAnonymously()
+console.log("現在の作戦盤ID:", boardId);
+
+
+// ===================================
+// ログイン・新規登録処理
+// ===================================
+
+// ログイン画面・作戦盤画面の切り替え
+let appInitialized = false;
+
+function showApp() {
+
+  // 二重初期化を防止
+  if (appInitialized) return;
+  appInitialized = true;
+
+  document.getElementById("loginScreen").style.display = "none";
+
+  const appContent = document.getElementById("appContent");
+  appContent.style.display = "flex";
+
+  // 画面表示後に作戦盤のサイズを調整
+  requestAnimationFrame(() => {
+    resizeBoard();
+    drawCourt();
+  });
+
+  // Firebase同期を開始
+  initializeBoardSync();
+}
+
+// メールアドレス・パスワードでログイン
+async function loginWithEmail(event) {
+
+  event.preventDefault();
+
+  const email = document.getElementById("loginEmail").value;
+  const password = document.getElementById("loginPassword").value;
+
+  const loginButton = document.getElementById("loginButton");
+  const loginError = document.getElementById("loginError");
+
+  loginButton.disabled = true;
+  loginError.textContent = "";
+
+  try {
+
+    await auth.signInWithEmailAndPassword(email, password);
+
+    console.log("ログイン成功");
+
+  } catch (error) {
+
+    console.error("ログインエラー:", error);
+
+    loginError.textContent =
+      error.code === "auth/invalid-credential"
+        ? "メールアドレスまたはパスワードが違います。"
+        : "ログインに失敗しました。";
+
+  } finally {
+
+    loginButton.disabled = false;
+
+  }
+}
+
+
+function showRegisterScreen() {
+  document.getElementById("loginScreen").style.display = "none";
+  document.getElementById("registerScreen").style.display = "flex";
+}
+
+function showLoginScreen() {
+  document.getElementById("registerScreen").style.display = "none";
+  document.getElementById("loginScreen").style.display = "flex";
+}
+
+// 新規登録
+async function registerWithEmail(event) {
+  event.preventDefault();
+
+  const email = document.getElementById("registerEmail").value;
+  const password = document.getElementById("registerPassword").value;
+
+  const registerError = document.getElementById("registerError");
+  const registerButton = document.getElementById("registerButton");
+
+  registerButton.disabled = true;
+  registerError.textContent = "";
+
+  try {
+    await auth.createUserWithEmailAndPassword(email, password);
+    console.log("新規登録成功");
+
+  } catch (error) {
+    console.error("新規登録エラー:", error);
+
+    if (error.code === "auth/email-already-in-use") {
+      registerError.textContent = "このメールアドレスは既に登録されています。";
+    } else if (error.code === "auth/weak-password") {
+      registerError.textContent = "パスワードは6文字以上にしてください。";
+    } else if (error.code === "auth/invalid-email") {
+      registerError.textContent = "メールアドレスの形式が正しくありません。";
+    } else {
+      registerError.textContent = "新規登録に失敗しました。";
+    }
+
+  } finally {
+    registerButton.disabled = false;
+  }
+}
+
+
+// ===================================
+// ログイン状態の管理
+// ===================================
+
+// ログイン状態をブラウザに保存しない
+auth.setPersistence(firebase.auth.Auth.Persistence.NONE)
   .then(() => {
-    console.log("Firebase接続成功");
+    auth.onAuthStateChanged((user) => {
+
+      if (user) {
+        console.log("ログイン状態を確認しました");
+        showApp();
+
+      } else {
+        console.log("ログインしていません");
+
+        // 初期化状態をリセット
+        appInitialized = false;
+
+        // ログイン画面に戻す
+        document.getElementById("loginScreen").style.display = "flex";
+        document.getElementById("registerScreen").style.display = "none";
+        document.getElementById("appContent").style.display = "none";
+      }
+
+    });
   })
   .catch((error) => {
-    console.error("Firebase認証エラー:", error);
-    throw error;
+    console.error("認証設定エラー:", error);
   });
+
 
 // ===================================
 // 作戦盤リアルタイム同期
@@ -216,8 +370,17 @@ function applyBoardSyncData(data) {
     // ベンチ配列をFirebase側の順番に合わせる
     nextMyBench.sort((a, b) => a.index - b.index);
     nextEnemyBench.sort((a, b) => a.index - b.index);
+
+    // ① 更新する前の状態を確認
+    console.log("===== Firebase受信前のベンチ配列 =====");
+    console.log("味方:", myBenchPlayers.map(p => p.getAttr("playerNumber")));
+    console.log("相手:", enemyBenchPlayers.map(p => p.getAttr("playerNumber")));
     myBenchPlayers = nextMyBench.map(item => item.player);
     enemyBenchPlayers = nextEnemyBench.map(item => item.player);
+    // ③ 更新した後の状態を確認
+    console.log("===== Firebase受信後のベンチ配列 =====");
+    console.log("味方:", myBenchPlayers.map(p => p.getAttr("playerNumber")));
+    console.log("相手:", enemyBenchPlayers.map(p => p.getAttr("playerNumber")));
 
     // 次に追加する選手の位置を更新
     myBenchY = 100 + myBenchPlayers.length * 50;
@@ -272,8 +435,6 @@ async function initializeBoardSync() {
   if (boardSyncStarted) return;
 
   try {
-
-    await firebaseReady;
 
     // フォーメーションのリアルタイム同期を開始
     loadFormations();
@@ -344,3 +505,77 @@ async function initializeBoardSync() {
   }
 
 }
+
+
+// ===================================
+// ログアウト
+// ===================================
+
+async function logout() {
+  if (!confirm("ログアウトしますか？")) {
+    return;
+  }
+
+  try {
+    await auth.signOut();
+    console.log("ログアウトしました");
+
+  } catch (error) {
+    console.error("ログアウトエラー:", error);
+    alert("ログアウトに失敗しました。");
+  }
+}
+
+
+// ===================================
+// 自分のアカウントを削除
+// ===================================
+
+async function deleteMyAccount() {
+
+  const user = auth.currentUser;
+
+  if (!user) {
+    alert("ログインしていません。");
+    return;
+  }
+
+  if (!confirm("本当にアカウントを削除しますか？\nこの操作は取り消せません。")) {
+    return;
+  }
+
+  try {
+
+    await user.delete();
+
+    alert("アカウントを削除しました。");
+
+  } catch (error) {
+
+    console.error("アカウント削除エラー:", error);
+
+    if (error.code === "auth/requires-recent-login") {
+      alert("安全のため、一度ログアウトして再ログインしてから削除してください。");
+    } else {
+      alert("アカウントの削除に失敗しました。");
+    }
+
+  }
+
+}
+
+// アカウントメニューの開閉
+function toggleAccountMenu() {
+  document.getElementById("accountMenu").classList.toggle("show");
+}
+
+// メニューの外側をクリックしたら閉じる
+document.addEventListener("click", function (event) {
+  const menu = document.getElementById("accountMenu");
+  const dropdown = document.querySelector(".account-dropdown");
+
+  if (!dropdown.contains(event.target)) {
+    menu.classList.remove("show");
+  }
+});
+

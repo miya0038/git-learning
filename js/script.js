@@ -514,11 +514,14 @@ function createPlayer(x, y, number, name, color) {
             !enemyBenchPlayers.includes(player)
         );
 
-
+        console.log("===== ベンチ交換判定 =====");
+        console.log("操作選手:", group.getAttr("playerNumber"));
+        console.log("操作選手の位置:", group.x(), group.y());
         // ===================================
         // 選手同士の交換相手を探す
         // ===================================
         let targetPlayer = null;
+        let nearestDistance = 50;
 
         for (const other of players) {
 
@@ -529,10 +532,22 @@ function createPlayer(x, y, number, name, color) {
 
             const distance = Math.sqrt(dx * dx + dy * dy);
 
-            if (distance < 50) {
+            // 最も近い選手を交換相手にする
+            if (distance < nearestDistance) {
+
+                nearestDistance = distance;
                 targetPlayer = other;
-                break;
+
             }
+        }
+
+        if (targetPlayer) {
+            console.log(
+                "交換相手:",
+                targetPlayer.getAttr("playerNumber"),
+                "距離:",
+                nearestDistance
+            );
         }
 
 
@@ -603,12 +618,52 @@ function createPlayer(x, y, number, name, color) {
 
 
 
+        console.log("===== ベンチ交換後の配列 =====");
+
+        console.log(
+            "味方ベンチの順番:",
+            myBenchPlayers.map(p => p.getAttr("playerNumber"))
+        );
+
+        console.log(
+            "味方ベンチの座標:",
+            myBenchPlayers.map(p => ({
+                number: p.getAttr("playerNumber"),
+                x: p.x(),
+                y: p.y()
+            }))
+        );
+
+        // ===================================
+        // 交換前のベンチ配列を確認
+        // ===================================
+        console.log("===== 交換前のベンチ配列 =====");
+
+        console.log(
+            "味方ベンチ:",
+            myBenchPlayers.map(p => p.getAttr("playerNumber"))
+        );
+
+        console.log(
+            "相手ベンチ:",
+            enemyBenchPlayers.map(p => p.getAttr("playerNumber"))
+        );
 
         // ===================================
         // 交換処理
         // ===================================
         if (targetPlayer) {
-
+            console.log("===== 交換処理開始時の確認 =====");
+            console.log("操作選手:", group.getAttr("playerNumber"));
+            console.log("wasMyBench:", wasMyBench);
+            console.log(
+                "操作選手が味方ベンチにいるか:",
+                myBenchPlayers.includes(group)
+            );
+            console.log(
+                "味方ベンチ全員:",
+                myBenchPlayers.map(p => p.getAttr("playerNumber"))
+            );
             // ===================================
             // 同じベンチ内で交換する場合
             // ===================================
@@ -671,10 +726,13 @@ function createPlayer(x, y, number, name, color) {
                     p => p !== group
                 );
 
-                if (
-                    targetPlayer.getAttr("initialPlayer") &&
-                    (wasMyBench || wasEnemyBench)
-                ) {
+                if (wasMyBench || wasEnemyBench) {
+                    if (wasMyBench) {
+                        myBenchPlayers.push(targetPlayer);
+                    } else if (wasEnemyBench) {
+                        enemyBenchPlayers.push(targetPlayer);
+                    }
+                } else {
                     myBenchPlayers = myBenchPlayers.filter(
                         p => p !== targetPlayer
                     );
