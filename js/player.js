@@ -19,6 +19,22 @@ function getPositionByRatio(xRatio, yRatio) {
   };
 }
 
+// コート上の人数判定に使用する共通関数
+function isPlayerInBench(player) {
+  return myBenchPlayers.includes(player) || enemyBenchPlayers.includes(player);
+}
+
+function isPointOnCourt(x, y) {
+  return x > 270 && x < 1880 && y >= 0 && y <= stageHeight;
+}
+
+function getCourtPlayerCount(team) {
+  return players.filter(player =>
+    !isPlayerInBench(player) &&
+    player.getAttr("team") === team
+  ).length;
+}
+
 
 
 // ===================================
@@ -28,21 +44,38 @@ function getPositionByRatio(xRatio, yRatio) {
 
 function drawPlayers() {
 
-  // 初期選手の保存データを初期化
-  // すでに存在する選手は重複して作成しない
-  initialMyPlayers = {};
-  initialEnemyPlayers = {};
 
-  // 既存の初期選手を確認
-  const existingMyPlayers = players.filter(player =>
+  // ===================================
+  // 既存の初期選手を取得
+  // ===================================
+
+  // players配列だけでなく、保存済みの初期選手と
+  // ベンチにいる選手も検索対象にする
+  const allExistingPlayers = [
+    ...Object.values(initialMyPlayers),
+    ...Object.values(initialEnemyPlayers),
+    ...players,
+    ...myBenchPlayers,
+    ...enemyBenchPlayers
+  ];
+
+  // 重複を除去
+  const uniqueExistingPlayers = [...new Set(allExistingPlayers)];
+
+  // 味方の初期選手を取得
+  const existingMyPlayers = uniqueExistingPlayers.filter(player =>
+    player &&
     player.getAttr("initialPlayer") &&
     player.getAttr("team") === "my"
   );
 
-  const existingEnemyPlayers = players.filter(player =>
+  // 相手の初期選手を取得
+  const existingEnemyPlayers = uniqueExistingPlayers.filter(player =>
+    player &&
     player.getAttr("initialPlayer") &&
     player.getAttr("team") === "enemy"
   );
+
 
   // ===================================
   // 比率から選手の座標を計算
@@ -67,29 +100,29 @@ function drawPlayers() {
     // オールコート：味方
     myPositions = [
       getPositionByRatio(0.410, 0.500),
-      getPositionByRatio(0.360, 0.211),
-      getPositionByRatio(0.360, 0.789),
-      getPositionByRatio(0.225, 0.100),
-      getPositionByRatio(0.225, 0.900)
+      getPositionByRatio(0.340, 0.211),
+      getPositionByRatio(0.350, 0.789),
+      getPositionByRatio(0.200, 0.116),
+      getPositionByRatio(0.200, 0.900)
     ];
 
     // オールコート：相手
     enemyPositions = [
       getPositionByRatio(0.370, 0.500),
-      getPositionByRatio(0.335, 0.270),
+      getPositionByRatio(0.320, 0.270),
       getPositionByRatio(0.320, 0.750),
-      getPositionByRatio(0.225, 0.170),
-      getPositionByRatio(0.225, 0.825)
+      getPositionByRatio(0.200, 0.190),
+      getPositionByRatio(0.200, 0.820)
     ];
 
   } else {
 
     // ハーフコート：味方
     myPositions = [
-      getPositionByRatio(0.500, 0.165),
-      getPositionByRatio(0.275, 0.411),
-      getPositionByRatio(0.725, 0.411),
-      getPositionByRatio(0.225, 0.772),
+      getPositionByRatio(0.510, 0.190),
+      getPositionByRatio(0.288, 0.411),
+      getPositionByRatio(0.698, 0.411),
+      getPositionByRatio(0.240, 0.772),
       getPositionByRatio(0.780, 0.772)
     ];
 
@@ -103,14 +136,16 @@ function drawPlayers() {
     ];
   }
 
+
   // ===================================
-  // 味方選手を作成
+  // 味方選手を作成・再利用
   // ===================================
 
   for (let i = 0; i < 5; i++) {
 
     const number = i + 1;
 
+    // すでに存在する選手を探す
     let player = existingMyPlayers.find(p =>
       p.getAttr("initialNumber") === number
     );
@@ -126,23 +161,47 @@ function drawPlayers() {
       );
     }
 
+    // 初期選手の情報を設定
     player.setAttr("initialPlayer", true);
     player.setAttr("initialNumber", number);
     player.setAttr("team", "my");
     player.setAttr("syncId", "initial-my-" + number);
 
+    // 初期選手の参照を保存
     initialMyPlayers[number] = player;
+
+    // ベンチにいない選手だけコートへ戻す
+    if (!isPlayerInBench(player)) {
+
+      if (player.getLayer() !== courtLayer) {
+
+        if (player.getLayer()) {
+          player.moveTo(courtLayer);
+        } else {
+          courtLayer.add(player);
+        }
+
+      }
+
+      // players配列への重複登録を防止
+      if (!players.includes(player)) {
+        players.push(player);
+      }
+
+    }
   }
 
 
+ 
   // ===================================
-  // 相手選手を作成
+  // 相手選手を作成・再利用
   // ===================================
 
   for (let i = 0; i < 5; i++) {
 
     const number = i + 1;
 
+    // すでに存在する相手選手を探す
     let player = existingEnemyPlayers.find(p =>
       p.getAttr("initialNumber") === number
     );
@@ -158,12 +217,34 @@ function drawPlayers() {
       );
     }
 
+    // 初期選手の情報を設定
     player.setAttr("initialPlayer", true);
     player.setAttr("initialNumber", number);
     player.setAttr("team", "enemy");
     player.setAttr("syncId", "initial-enemy-" + number);
 
+    // 初期選手の参照を保存
     initialEnemyPlayers[number] = player;
+
+    // ベンチにいない選手だけコートへ戻す
+    if (!isPlayerInBench(player)) {
+
+      if (player.getLayer() !== courtLayer) {
+
+        if (player.getLayer()) {
+          player.moveTo(courtLayer);
+        } else {
+          courtLayer.add(player);
+        }
+
+      }
+
+      // players配列への重複登録を防止
+      if (!players.includes(player)) {
+        players.push(player);
+      }
+
+    }
   }
 
 
@@ -227,9 +308,21 @@ function drawPlayers() {
     scheduleBoardSync();
   });
 
+  // ===================================
+  // Firebase同期を一度だけ開始
+  // ===================================
 
+  if (!boardSyncStarted) {
+    initializeBoardSync();
+    boardSyncStarted = true;
+  }
 
 }
+
+// 初期選手とボールの作成後にFirebase同期を開始
+initializeBoardSync();
+
+
 
 
 
@@ -248,18 +341,20 @@ function addMyPlayer() {
   const name = prompt("味方の名前");
   if (name === null) return;
 
+ 
   // ベンチの現在の人数から追加位置を計算
-  const playerX = 235;
+  const playerX = 35;
   const playerY = benchTopY + (myBenchPlayers.length * benchScrollSpeed);
 
   // 選手を作成
   const player = createPlayer(
     playerX,
-    playerY + benchScrollSpeed,
+    playerY, // 余分な間隔を削除
     number,
     name,
     "#ea580c"
   );
+
 
   // ベンチ配列に追加
   myBenchPlayers.push(player);
@@ -630,7 +725,7 @@ function addFormation() {
 // フォーメーションをFirebaseに保存
 // ===================================
 
-const formationsRef = boardRootRef.child("formations");
+const formationsRef = database.ref("boards/default/formations");
 
 function saveFormations() {
 

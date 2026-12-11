@@ -17,54 +17,52 @@ const benchTopY = 45;
 // ベンチに表示できる人数
 const benchVisiblePlayers = 100;
 
+
 // ===================================
 // 味方控え選手の表示位置を上に移動
 // ===================================
+
 function scrollBenchUp() {
 
-  // 表示開始位置が0より大きい場合
-  // 表示する選手の位置を1つ上に移動する
-  if (myBenchStart > 0) {
-    myBenchStart--;
-  }
+  myBenchScrollY += benchScrollSpeed;
 
-  // ベンチの選手表示を更新する
   updateBench();
+
+  saveCurrentCourtState();
+  scheduleBoardSync();
 }
 
 
 // ===================================
 // 味方控え選手の表示位置を下に移動
 // ===================================
+
 function scrollBenchDown() {
 
-  // まだ下に表示できる選手がいる場合
-  // 表示する選手の位置を1つ下に移動する
-  if (myBenchStart < myBenchPlayers.length - visibleCount) {
-    myBenchStart++;
-  }
+  myBenchScrollY -= benchScrollSpeed;
 
-  // ベンチの選手表示を更新する
   updateBench();
+
+  saveCurrentCourtState();
+  scheduleBoardSync();
 }
 
 
 // ===================================
 // ベンチの選手表示を更新
 // ===================================
+
 function updateBench() {
 
-  // ベンチ選手の位置を更新する
   updateBenchScroll();
 
-  // 画面を更新する
   courtLayer.draw();
 }
+
 
 // ===================================
 // ベンチ選手の位置と表示状態を更新
 // ===================================
-
 
 function updateBenchScroll() {
 
@@ -80,23 +78,24 @@ function updateBenchScroll() {
   const minY = benchTop + playerRadius;
   const maxY = benchTop + benchHeight - playerRadius;
 
-  // コマを表示できる範囲の高さ
-  const visibleHeight = maxY - minY;
+  // ===================================
+  // スクロール量の上限を計算
+  // ===================================
 
-  // ===================================
-  // ベンチのスクロール位置を調整
-  // ===================================
+  const baseY = 80;
 
   const maxMyScroll = Math.max(
     0,
-    (myBenchPlayers.length - 1) * benchScrollSpeed
-    - visibleHeight
+    baseY +
+    (myBenchPlayers.length - 1) * benchScrollSpeed -
+    maxY
   );
 
   const maxEnemyScroll = Math.max(
     0,
-    (enemyBenchPlayers.length - 1) * benchScrollSpeed
-    - visibleHeight
+    baseY +
+    (enemyBenchPlayers.length - 1) * benchScrollSpeed -
+    maxY
   );
 
   // スクロール量が範囲外にならないようにする
@@ -110,6 +109,7 @@ function updateBenchScroll() {
     Math.min(0, enemyBenchScrollY)
   );
 
+
   // ===================================
   // 味方ベンチ
   // ===================================
@@ -117,17 +117,26 @@ function updateBenchScroll() {
   myBenchPlayers.forEach((player, index) => {
 
     const y =
-      80 +
+      baseY +
       index * benchScrollSpeed +
       myBenchScrollY;
 
+    // ベンチ用レイヤーへ移動する
+    if (player.getLayer() !== benchLayer) {
+      player.moveTo(benchLayer);
+    }
+
+    // ベンチ内の位置へ配置する
     player.position({
       x: 235,
       y: y
     });
 
+    // 表示範囲内かどうかを設定する
     player.visible(y >= minY && y <= maxY);
+
   });
+
 
   // ===================================
   // 相手ベンチ
@@ -136,27 +145,40 @@ function updateBenchScroll() {
   enemyBenchPlayers.forEach((player, index) => {
 
     const y =
-      80 +
+      baseY +
       index * benchScrollSpeed +
       enemyBenchScrollY;
 
+    // ベンチ用レイヤーへ移動する
+    if (player.getLayer() !== benchLayer) {
+      player.moveTo(benchLayer);
+    }
+
+    // ベンチ内の位置へ配置する
     player.position({
       x: 1935,
       y: y
     });
 
+    // 表示範囲内かどうかを設定する
     player.visible(y >= minY && y <= maxY);
+
   });
 
+
+  // ===================================
   // 再描画
+  // ===================================
+
   courtLayer.batchDraw();
   benchLayer.batchDraw();
+
 }
 
 
 // ========================================
 // ベンチのスクロール処理
-// 左右のベンチをそれぞれ独立してスクロールする
+// 左右のベンチをそれぞれ独立してスクロール
 // ========================================
 
 stage.on("wheel", function (e) {
@@ -173,9 +195,10 @@ stage.on("wheel", function (e) {
   // ========================================
   // 左側の味方ベンチ
   // ========================================
+
   if (pointer.x >= 200 && pointer.x <= 270) {
 
-    if (myBenchPlayers.length > 20) {
+    if (myBenchPlayers.length > 15) {
 
       if (e.evt.deltaY > 0) {
         myBenchScrollY -= benchScrollSpeed;
@@ -185,16 +208,19 @@ stage.on("wheel", function (e) {
 
       updateBenchScroll();
 
-      courtLayer.batchDraw();
-      benchLayer.batchDraw();
+      saveCurrentCourtState();
+      scheduleBoardSync();
 
       e.evt.preventDefault();
     }
+
   }
+
 
   // ========================================
   // 右側の相手ベンチ
   // ========================================
+
   if (pointer.x >= 1900 && pointer.x <= 1970) {
 
     if (enemyBenchPlayers.length > 15) {
@@ -207,13 +233,12 @@ stage.on("wheel", function (e) {
 
       updateBenchScroll();
 
-      courtLayer.batchDraw();
-      benchLayer.batchDraw();
+      saveCurrentCourtState();
+      scheduleBoardSync();
 
       e.evt.preventDefault();
     }
+
   }
 
-
 });
-

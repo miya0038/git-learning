@@ -61,20 +61,23 @@ halfCourtImage.onerror = () => {
   console.error("半面コート画像の読み込み失敗");
 };
 
-
-
 // 画像ファイルを読み込む
-fullCourtImage.src = "./images/basketball-court.svg";
-halfCourtImage.src = "./images/half-court.svg";
-
-
-
+fullCourtImage.src = "./basketball-court.svg";
+halfCourtImage.src = "./half-court.svg";
 
 // ===================================
 // コート描画
 // ===================================
 
 function drawCourt() {
+
+  // ===================================
+  // 再描画前の選手を保存
+  // ===================================
+
+  // コート切替前の選手を保持する
+  // 後から追加した選手も消えないようにする
+  const previousPlayers = [...players];
 
   // drawCourt関数が実行されたことを確認
   console.log("drawCourtが実行されました");
@@ -131,7 +134,6 @@ function drawCourt() {
   const displayWidth = imageWidth * imageScale;
   const displayHeight = imageHeight * imageScale;
 
-
   // ===================================
   // フルコートとハーフコートの位置補正
   // ===================================
@@ -153,7 +155,7 @@ function drawCourt() {
 
     // ハーフコート
     courtOffsetX = -20 * imageScale;
-    courtOffsetY = 250
+    courtOffsetY = 250;
   }
 
   console.log("画像の表示倍率:", imageScale);
@@ -173,14 +175,12 @@ function drawCourt() {
 
   courtLayer.add(court);
 
-
   // ===================================
   // 古い選手の配列を空にする
   // ===================================
 
   // 新しい選手を作る前にplayersを空にする
   players = [];
-
 
   // ===================================
   // ベンチを作成
@@ -198,7 +198,6 @@ function drawCourt() {
 
   }));
 
-
   // 右ベンチ
   courtLayer.add(new Konva.Rect({
 
@@ -211,45 +210,88 @@ function drawCourt() {
 
   }));
 
-
   // ===================================
   // 選手を初期配置
   // ===================================
   drawPlayers();
 
   // ===================================
-  // コートごとの保存位置を取得
+  // 追加選手をコートへ復元
   // ===================================
 
-  let savedPositions;
+  previousPlayers.forEach(player => {
 
-  if (currentCourt === "full") {
+    // ベンチにいる選手は後で復元する
+    if (
+      myBenchPlayers.includes(player) ||
+      enemyBenchPlayers.includes(player)
+    ) {
+      return;
+    }
 
-    savedPositions = fullCourtPositions;
+    // すでに登録されている選手は重複させない
+    if (players.includes(player)) {
+      return;
+    }
 
-  } else {
+    // コートレイヤーへ戻す
+    if (player.getLayer()) {
+      player.moveTo(courtLayer);
+    } else {
+      courtLayer.add(player);
+    }
 
-    savedPositions = halfCourtPositions;
+    // players配列へ登録
+    players.push(player);
 
-  }
+  });
 
+  // ===================================
+  // コートごとの保存位置を取得
+  // ===================================
+  // 選手位置はcourtStatesから復元するため、
+  // 古いfullCourtPositions / halfCourtPositionsは使用しない
+  const savedPositions = [];
 
   // ===================================
   // 保存した位置を選手に適用
   // ===================================
 
+  // ===================================
+  // 選手ごとに保存位置を適用
+  // ===================================
+
   if (savedPositions && savedPositions.length > 0) {
 
-    // コート上の10人に保存位置を適用する
-    players.slice(0, 10).forEach((player, i) => {
+    // 選手のsyncIdを使って保存位置を検索
+    const savedPositionMap = new Map(
+      savedPositions.map(item => [
+        item.syncId,
+        item
+      ])
+    );
 
-      if (savedPositions[i]) {
+    players.forEach(player => {
+
+      // ベンチ選手には適用しない
+      if (
+        myBenchPlayers.includes(player) ||
+        enemyBenchPlayers.includes(player)
+      ) {
+        return;
+      }
+
+      // 選手固有のIDから保存位置を取得
+      const saved = savedPositionMap.get(
+        player.getAttr("syncId")
+      );
+
+      // 保存位置がある場合だけ適用
+      if (saved) {
 
         player.position({
-
-          x: savedPositions[i].x,
-          y: savedPositions[i].y
-
+          x: saved.x,
+          y: saved.y
         });
 
       }
@@ -257,7 +299,6 @@ function drawCourt() {
     });
 
   }
-
 
   // ===================================
   // ベンチ選手を元に戻す
@@ -290,7 +331,7 @@ function drawCourt() {
     x: 0,
     y: 50,
     width: stageWidth,
-    height: 900
+    height: 850
   });
 
   // ===================================
@@ -303,8 +344,6 @@ function drawCourt() {
 
 }
 
-
-
 // ===================================
 // コート編集モードの切り替え
 // ===================================
@@ -314,7 +353,6 @@ function toggleCourtEdit() {
   // コート編集モードをON/OFF切り替える
   courtEditMode = !courtEditMode;
 
-
   // 編集モードがONの場合
   if (courtEditMode) {
 
@@ -323,7 +361,6 @@ function toggleCourtEdit() {
 
     // コートをTransformerの対象にする
     courtTransformer.nodes([court]);
-
 
     // 編集モードがOFFの場合
   } else {
@@ -335,11 +372,236 @@ function toggleCourtEdit() {
     courtTransformer.nodes([]);
   }
 
-
   // 変更した内容を画面に反映する
   courtLayer.draw();
 }
 
+// ===================================
+// コートの状態を保存
+// ===================================
+
+function saveCurrentCourtState() {
+
+  const playerStates = players.map(player => ({
+    syncId: player.getAttr("syncId"),
+    x: player.x(),
+    y: player.y(),
+    resetX: player.getAttr("resetX"),
+    resetY: player.getAttr("resetY"),
+    resetBenchTeam: player.getAttr("resetBenchTeam")
+  }));
+
+  courtStates[currentCourt] = {
+    players: playerStates,
+
+    myBench: myBenchPlayers.map(
+      player => player.getAttr("syncId")
+    ),
+
+    enemyBench: enemyBenchPlayers.map(
+      player => player.getAttr("syncId")
+    ),
+
+    myBenchStart: myBenchStart,
+    enemyBenchStart: enemyBenchStart,
+    // コートごとのベンチスクロール位置も保存
+    myBenchScrollY: myBenchScrollY,
+    enemyBenchScrollY: enemyBenchScrollY,
+
+    ball: ball
+      ? { x: ball.x(), y: ball.y() }
+      : null
+  };
+
+}
+
+// ===================================
+// コートの状態を復元
+// ===================================
+
+function restoreCourtState(type) {
+
+  const state = courtStates[type];
+
+  if (!state) return;
+
+  // 選手の位置とリセット情報を復元
+  state.players.forEach(saved => {
+
+    const player = players.find(
+      p => p.getAttr("syncId") === saved.syncId
+    );
+
+    if (!player) return;
+
+    player.position({
+      x: saved.x,
+      y: saved.y
+    });
+
+    player.setAttr(
+      "resetX",
+      saved.resetX == null ? undefined : saved.resetX
+    );
+
+    player.setAttr(
+      "resetY",
+      saved.resetY == null ? undefined : saved.resetY
+    );
+
+    player.setAttr(
+      "resetBenchTeam",
+      saved.resetBenchTeam == null
+        ? undefined
+        : saved.resetBenchTeam
+    );
+
+  });
+
+  // ベンチ所属と順番を復元
+  myBenchPlayers = (state.myBench || [])
+    .map(id => players.find(
+      player => player.getAttr("syncId") === id
+    ))
+    .filter(Boolean);
+
+  enemyBenchPlayers = (state.enemyBench || [])
+    .map(id => players.find(
+      player => player.getAttr("syncId") === id
+    ))
+    .filter(Boolean);
+
+  // 選手の所属レイヤーを復元
+  players.forEach(player => {
+
+    const isBench =
+      myBenchPlayers.includes(player) ||
+      enemyBenchPlayers.includes(player);
+
+    const targetLayer = isBench
+      ? benchLayer
+      : courtLayer;
+
+    if (player.getLayer() !== targetLayer) {
+      player.moveTo(targetLayer);
+    }
+
+  });
+
+  // ベンチのスクロール位置を復元
+  myBenchStart = state.myBenchStart ?? 0;
+  enemyBenchStart = state.enemyBenchStart ?? 0;
+  // コートごとのベンチスクロール位置を復元
+myBenchScrollY = state.myBenchScrollY ?? 0;
+enemyBenchScrollY = state.enemyBenchScrollY ?? 0;
+
+  // ボールの位置を復元
+  if (state.ball && ball) {
+    ball.position({
+      x: state.ball.x,
+      y: state.ball.y
+    });
+  }
+  
+
+}
+
+// ===================================
+// 初めて開くコートの初期配置
+// ===================================
+
+function initializeCourtState(type) {
+
+  const getPosition = (x, y) => ({
+    x: stageWidth * x,
+    y: stageHeight * y
+  });
+
+  let myPositions;
+  let enemyPositions;
+
+  if (type === "full") {
+
+    myPositions = [
+      getPosition(0.410, 0.500),
+      getPosition(0.340, 0.211),
+      getPosition(0.350, 0.789),
+      getPosition(0.200, 0.116),
+      getPosition(0.200, 0.900)
+    ];
+
+    enemyPositions = [
+      getPosition(0.370, 0.500),
+      getPosition(0.320, 0.270),
+      getPosition(0.320, 0.750),
+      getPosition(0.200, 0.190),
+      getPosition(0.200, 0.820)
+    ];
+
+  } else {
+
+    myPositions = [
+      getPosition(0.510, 0.190),
+      getPosition(0.288, 0.411),
+      getPosition(0.698, 0.411),
+      getPosition(0.240, 0.772),
+      getPosition(0.780, 0.772)
+    ];
+
+    enemyPositions = [
+      getPosition(0.510, 0.280),
+      getPosition(0.307, 0.474),
+      getPosition(0.684, 0.474),
+      getPosition(0.277, 0.772),
+      getPosition(0.740, 0.772)
+    ];
+
+  }
+
+  // 初期選手10人だけ、それぞれのコートの初期位置へ
+  for (let i = 1; i <= 5; i++) {
+
+    const myPlayer = initialMyPlayers[i];
+    const enemyPlayer = initialEnemyPlayers[i];
+
+    if (
+      myPlayer &&
+      !myBenchPlayers.includes(myPlayer) &&
+      !enemyBenchPlayers.includes(myPlayer)
+    ) {
+      myPlayer.position(myPositions[i - 1]);
+    }
+
+    if (
+      enemyPlayer &&
+      !myBenchPlayers.includes(enemyPlayer) &&
+      !enemyBenchPlayers.includes(enemyPlayer)
+    ) {
+      enemyPlayer.position(enemyPositions[i - 1]);
+    }
+
+  }
+
+  // ボールもコートごとの初期位置にする
+  if (ball) {
+
+    const isIPad = window.innerWidth <= 1100;
+
+    if (type === "full") {
+      ball.position({
+        x: isIPad ? 770 : 750,
+        y: isIPad ? 395 : 415
+      });
+    } else {
+      ball.position({
+        x: 1000,
+        y: isIPad ? 300 : 320
+      });
+    }
+
+  }
+
+}
 
 // ===================================
 // コート切替
@@ -347,50 +609,76 @@ function toggleCourtEdit() {
 
 function changeCourt(type) {
 
-  // ===================================
-  // 現在のコマの位置を保存
-  // ===================================
+  if (currentCourt === type) return;
 
-  const positions = players.map(player => ({
+  // 切替前のコートを保存
+  saveCurrentCourtState();
 
-    // X座標を保存
-    x: player.x(),
+  // 切替先の状態を取得
+  const targetState = courtStates[type];
 
-    // Y座標を保存
-    y: player.y()
-
-  }));
-
+  // 現在存在している選手を保持
+  const allPlayers = [...players];
 
   // ===================================
-  // 現在のコートごとに保存
+  // 切替先のベンチ情報を先に準備
   // ===================================
 
-  if (currentCourt === "full") {
+  if (targetState) {
 
-    // オールコートの位置を保存
-    fullCourtPositions = positions;
+  myBenchPlayers = (targetState.myBench || [])
+    .map(id => players.find(
+      player => player.getAttr("syncId") === id
+    ))
+    .filter(Boolean);
 
-  } else if (currentCourt === "half") {
+  enemyBenchPlayers = (targetState.enemyBench || [])
+    .map(id => players.find(
+      player => player.getAttr("syncId") === id
+    ))
+    .filter(Boolean);
 
-    // ハーフコートの位置を保存
-    halfCourtPositions = positions;
-
-  }
-
+}
 
   // ===================================
-  // コートを変更
+  // 表示するコートを変更
   // ===================================
 
   currentCourt = type;
 
-
   // コートを再描画
   drawCourt();
 
-}
+  // ===================================
+  // 保存済みの状態がある場合
+  // ===================================
 
+  if (targetState) {
+
+    restoreCourtState(type);
+
+  } else {
+
+    // 初めて開くコートは専用の初期配置にする
+    initializeCourtState(type);
+
+    // 初期状態を保存
+    saveCurrentCourtState();
+
+  }
+
+  // ベンチ表示を更新
+  updateBenchScroll();
+
+  // 画面を再描画
+  courtLayer.batchDraw();
+  benchLayer.batchDraw();
+  drawLayer.batchDraw();
+
+  // Firebase同期
+  scheduleBoardSync();
+
+}
 
 // ===================================
 // リセット
@@ -399,6 +687,23 @@ function changeCourt(type) {
 function resetBoard() {
 
   console.log("resetBoardが実行されました");
+
+  // ===================================
+  // 現在のコートだけ位置データをリセット
+  // ===================================
+
+  if (currentCourt === "full") {
+
+    fullCourtPositions = [];
+
+  } else {
+
+    halfCourtPositions = [];
+
+  }
+
+  // 現在のコートの保存状態だけを初期化
+  courtStates[currentCourt] = null;
 
   // ===================================
   // 作戦線を削除
@@ -437,55 +742,41 @@ function resetBoard() {
     // オールコート：味方
     myPositions = [
       getPositionByRatio(0.410, 0.500),
-      getPositionByRatio(0.360, 0.211),
-      getPositionByRatio(0.360, 0.789),
-      getPositionByRatio(0.225, 0.100),
-      getPositionByRatio(0.225, 0.900)
+      getPositionByRatio(0.340, 0.211),
+      getPositionByRatio(0.350, 0.789),
+      getPositionByRatio(0.200, 0.116),
+      getPositionByRatio(0.200, 0.900)
     ];
 
     // オールコート：相手
     enemyPositions = [
       getPositionByRatio(0.370, 0.500),
-      getPositionByRatio(0.335, 0.270),
+      getPositionByRatio(0.320, 0.270),
       getPositionByRatio(0.320, 0.750),
-      getPositionByRatio(0.225, 0.170),
-      getPositionByRatio(0.225, 0.825)
+      getPositionByRatio(0.200, 0.190),
+      getPositionByRatio(0.200, 0.820)
     ];
 
   } else {
 
     // ハーフコート：味方
     myPositions = [
-      getPositionByRatio(0.488, 0.316),
+      getPositionByRatio(0.510, 0.190),
       getPositionByRatio(0.288, 0.411),
       getPositionByRatio(0.698, 0.411),
-      getPositionByRatio(0.130, 0.832),
-      getPositionByRatio(0.860, 0.832)
+      getPositionByRatio(0.240, 0.772),
+      getPositionByRatio(0.780, 0.772)
     ];
 
     // ハーフコート：相手
     enemyPositions = [
-      getPositionByRatio(0.488, 0.389),
+      getPositionByRatio(0.510, 0.280),
       getPositionByRatio(0.307, 0.474),
       getPositionByRatio(0.684, 0.474),
-      getPositionByRatio(0.172, 0.832),
-      getPositionByRatio(0.823, 0.832)
+      getPositionByRatio(0.277, 0.772),
+      getPositionByRatio(0.740, 0.772)
     ];
   }
-
-  // リセット時のコートサイズと配置座標を確認
-  console.log("===== リセット座標確認 =====");
-
-  console.log("コート種類:", currentCourt);
-  console.log("stageWidth:", stageWidth);
-  console.log("stageHeight:", stageHeight);
-
-  console.log("味方の初期座標:", myPositions);
-  console.log("相手の初期座標:", enemyPositions);
-
-  console.log("============================");
-
-
 
   // ===================================
   // 初期選手の保存先を用意
@@ -569,6 +860,7 @@ function resetBoard() {
       x: player.getAttr("resetX"),
       y: player.getAttr("resetY")
     }));
+
   // ===================================
   // 初期選手10人を復活させる
   // ===================================
@@ -648,7 +940,6 @@ function resetBoard() {
     return player;
   }
 
-
   // 味方5人を復活・配置
   for (let i = 1; i <= 5; i++) {
     initialMyPlayers[i] = restoreInitialPlayer(
@@ -668,7 +959,6 @@ function resetBoard() {
       enemyPositions[i - 1]
     );
   }
-
 
   // ===================================
   // 追加選手を保存した位置に正確に戻す
@@ -707,11 +997,6 @@ function resetBoard() {
 
   });
 
-
-
-
-
-
   // ===================================
   // ボールを初期位置へ戻す
   // ===================================
@@ -738,66 +1023,9 @@ function resetBoard() {
   updateBenchScroll();
 
   // ===================================
-  // 再描画
-  // ===================================
-
-  updateBenchScroll();
-
-  courtLayer.draw();
-  benchLayer.draw();
-  drawLayer.draw();
-
-  console.log("===== リセット後のベンチ配列と座標 =====");
-
-  console.log(
-    "味方ベンチ:",
-    myBenchPlayers.map(player => ({
-      number: player.getAttr("playerNumber"),
-      x: player.x(),
-      y: player.y()
-    }))
-  );
-
-  console.log(
-    "相手ベンチ:",
-    enemyBenchPlayers.map(player => ({
-      number: player.getAttr("playerNumber"),
-      x: player.x(),
-      y: player.y()
-    }))
-  );
-
-  // ===================================
-  // リセット後のベンチ登録状態を確認
-  // ===================================
-
-  console.log("===== リセット後の味方ベンチ =====");
-
-  myBenchPlayers.forEach((player, index) => {
-    console.log({
-      index: index,
-      number: player.getAttr("playerNumber"),
-      x: player.x(),
-      y: player.y(),
-      visible: player.visible()
-    });
-  });
-
-  console.log("===== リセット後の相手ベンチ =====");
-
-  enemyBenchPlayers.forEach((player, index) => {
-    console.log({
-      index: index,
-      number: player.getAttr("playerNumber"),
-      x: player.x(),
-      y: player.y(),
-      visible: player.visible()
-    });
-  });
-
-  // ===================================
   // 画面を再描画
   // ===================================
+
   courtLayer.batchDraw();
   benchLayer.batchDraw();
   drawLayer.batchDraw();
@@ -808,6 +1036,9 @@ function resetBoard() {
 
   // 予約されている古い保存処理をキャンセル
   clearTimeout(boardSyncTimer);
+
+  // リセット後の現在コートの状態を保存
+  saveCurrentCourtState();
 
   // リセット後の状態を取得
   const resetData = getBoardSyncData();
@@ -822,38 +1053,4 @@ function resetBoard() {
         console.error("リセット状態の保存に失敗しました:", error);
       });
   }
-
-  console.log("===== リセット後の全選手座標 =====");
-
-  players.forEach((player, index) => {
-    console.log(
-      index,
-      player.getAttr("syncId"),
-      "X:", player.x(),
-      "Y:", player.y()
-    );
-  });
-
-  console.log("===== 選手の表示位置確認 =====");
-
-  players.forEach((player) => {
-
-    console.log(
-      player.getAttr("syncId"),
-      "通常座標:", player.position(),
-      "画面上の座標:", player.getAbsolutePosition(),
-      "親レイヤー:", player.getParent()?.name(),
-      "表示状態:", player.visible()
-    );
-
-  });
-
-  console.log("courtLayer scale:", courtLayer.scale());
-  console.log("courtLayer position:", courtLayer.position());
-
-  console.log("benchLayer scale:", benchLayer.scale());
-  console.log("benchLayer position:", benchLayer.position());
-
-  console.log("================================");
 }
-

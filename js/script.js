@@ -141,11 +141,20 @@ let currentSport = "basketball";
 // half = ハーフコート
 let currentCourt = "full";
 
-// 用のコマ位置
+// オールコート用のコマ位置
 let fullCourtPositions = [];
 
 // ハーフコート用のコマ位置
 let halfCourtPositions = [];
+
+// ===================================
+// コートごとの状態を保存
+// ===================================
+
+const courtStates = {
+    full: null,
+    half: null
+};
 
 // 作成された選手を保存する配列
 let players = [];
@@ -210,6 +219,22 @@ let enemyBenchStart = 0;
 
 // ベンチに一度に表示する選手数
 const visibleCount = 15;
+
+// コート上の選手かを、ベンチ配列を基準に判定する
+function isPlayerOnBench(player) {
+    return myBenchPlayers.includes(player) || enemyBenchPlayers.includes(player);
+}
+
+function isPointInsideCourt(x, y) {
+    return x > 270 && x < 1880 && y >= 0 && y <= stageHeight;
+}
+
+function getCourtPlayerCount(team) {
+    return players.filter(player =>
+        !isPlayerOnBench(player) &&
+        player.getAttr("team") === team
+    ).length;
+}
 
 
 // ===================================
@@ -510,92 +535,95 @@ function createPlayer(x, y, number, name, color) {
 
         // コート上にいる選手だけを数える
         const courtPlayers = players.filter(player =>
-            !myBenchPlayers.includes(player) &&
-            !enemyBenchPlayers.includes(player)
+            !isPlayerOnBench(player)
         );
 
-        console.log("===== ベンチ交換判定 =====");
-        console.log("操作選手:", group.getAttr("playerNumber"));
-        console.log("操作選手の位置:", group.x(), group.y());
+
+
+
         // ===================================
         // 選手同士の交換相手を探す
         // ===================================
         let targetPlayer = null;
-        let nearestDistance = 50;
 
         for (const other of players) {
 
             if (other === group) continue;
+
+            // 相手選手がベンチにいるか確認
+            const otherIsMyBench = myBenchPlayers.includes(other);
+            const otherIsEnemyBench = enemyBenchPlayers.includes(other);
+            const otherIsBench = otherIsMyBench || otherIsEnemyBench;
+
+            // ベンチからコートへ移動する場合
+            if (wasMyBench || wasEnemyBench) {
+
+                // ベンチ同士では交換しない
+                if (otherIsBench) continue;
+
+                // 同じチームのコート選手だけを対象にする
+                if (wasMyBench && other.getAttr("team") !== "my") continue;
+                if (wasEnemyBench && other.getAttr("team") !== "enemy") continue;
+
+            } else {
+
+                // コートからベンチへ移動する場合
+                // ベンチ選手だけを交換対象にする
+                if (!otherIsBench) continue;
+
+                // 同じチームのベンチ選手だけを対象にする
+                if (
+                    group.getAttr("team") === "my" &&
+                    !otherIsMyBench
+                ) continue;
+
+                if (
+                    group.getAttr("team") === "enemy" &&
+                    !otherIsEnemyBench
+                ) continue;
+            }
 
             const dx = endX - other.x();
             const dy = endY - other.y();
 
             const distance = Math.sqrt(dx * dx + dy * dy);
 
-            // 最も近い選手を交換相手にする
-            if (distance < nearestDistance) {
-
-                nearestDistance = distance;
+            if (distance < 50) {
                 targetPlayer = other;
-
+                break;
             }
-        }
-
-        if (targetPlayer) {
-            console.log(
-                "交換相手:",
-                targetPlayer.getAttr("playerNumber"),
-                "距離:",
-                nearestDistance
-            );
         }
 
 
         // ===================================
         // 10人制限
-        // 味方5人・相手5人・合計10人
+        // 交換相手がいない場合だけ判定する
         // ===================================
 
-        // コート上の味方選手数
-        const myCourtPlayers = players.filter(player =>
-            player.getAttr("team") === "my" &&
-            !myBenchPlayers.includes(player) &&
-            !enemyBenchPlayers.includes(player)
-        );
-
-        // コート上の相手選手数
-        const enemyCourtPlayers = players.filter(player =>
-            player.getAttr("team") === "enemy" &&
-            !myBenchPlayers.includes(player) &&
-            !enemyBenchPlayers.includes(player)
-        );
-
-        // ベンチからコートへ移動するか確認
         const isMovingFromBench =
-            (wasMyBench && endX > 270) ||
-            (wasEnemyBench && endX < 1900);
+            (wasMyBench && isPointInsideCourt(endX, endY)) ||
+            (wasEnemyBench && isPointInsideCourt(endX, endY));
 
-        // チームごとの人数制限
-        const isTeamLimitReached =
-            (wasMyBench && myCourtPlayers.length >= 5) ||
-            (wasEnemyBench && enemyCourtPlayers.length >= 5);
+        const enteringTeam = wasMyBench
+            ? "my"
+            : wasEnemyBench
+                ? "enemy"
+                : null;
 
-        // 合計人数制限
-        const isTotalLimitReached =
-            myCourtPlayers.length + enemyCourtPlayers.length >= 10;
-
-        // 人数制限を確認
         if (
             !targetPlayer &&
             isMovingFromBench &&
-            (isTeamLimitReached || isTotalLimitReached)
+            (
+                courtPlayers.length >= 10 ||
+                (enteringTeam && getCourtPlayerCount(enteringTeam) >= 5)
+            )
         ) {
             group.position({
                 x: startX,
                 y: startY
             });
 
-            alert("コート上には味方5人・相手5人の合計10人までしか配置できません。");
+            alert("コート上には最大10人までしか配置できません。");
 
             updateBenchScroll();
             courtLayer.batchDraw();
@@ -618,162 +646,180 @@ function createPlayer(x, y, number, name, color) {
 
 
 
-        console.log("===== ベンチ交換後の配列 =====");
-
-        console.log(
-            "味方ベンチの順番:",
-            myBenchPlayers.map(p => p.getAttr("playerNumber"))
-        );
-
-        console.log(
-            "味方ベンチの座標:",
-            myBenchPlayers.map(p => ({
-                number: p.getAttr("playerNumber"),
-                x: p.x(),
-                y: p.y()
-            }))
-        );
 
         // ===================================
-        // 交換前のベンチ配列を確認
+        // 交換処理
         // ===================================
-        console.log("===== 交換前のベンチ配列 =====");
-
-        console.log(
-            "味方ベンチ:",
-            myBenchPlayers.map(p => p.getAttr("playerNumber"))
-        );
-
-        console.log(
-            "相手ベンチ:",
-            enemyBenchPlayers.map(p => p.getAttr("playerNumber"))
-        );
 
         // ===================================
         // 交換処理
         // ===================================
         if (targetPlayer) {
-            console.log("===== 交換処理開始時の確認 =====");
-            console.log("操作選手:", group.getAttr("playerNumber"));
-            console.log("wasMyBench:", wasMyBench);
-            console.log(
-                "操作選手が味方ベンチにいるか:",
-                myBenchPlayers.includes(group)
-            );
-            console.log(
-                "味方ベンチ全員:",
-                myBenchPlayers.map(p => p.getAttr("playerNumber"))
-            );
+
+            const otherX = targetPlayer.x();
+            const otherY = targetPlayer.y();
+
+            // 交換相手が元々どちらのベンチにいたか記録
+            const targetWasMyBench = myBenchPlayers.includes(targetPlayer);
+            const targetWasEnemyBench = enemyBenchPlayers.includes(targetPlayer);
+
+
             // ===================================
-            // 同じベンチ内で交換する場合
+            // 交換相手の元のベンチ情報を記録
             // ===================================
 
-            if (
-                wasMyBench &&
-                myBenchPlayers.includes(targetPlayer)
-            ) {
-                const index1 = myBenchPlayers.indexOf(group);
-                const index2 = myBenchPlayers.indexOf(targetPlayer);
-
-                // ベンチ配列の順番を入れ替える
-                [myBenchPlayers[index1], myBenchPlayers[index2]] =
-                    [myBenchPlayers[index2], myBenchPlayers[index1]];
-
-            } else if (
-                wasEnemyBench &&
-                enemyBenchPlayers.includes(targetPlayer)
-            ) {
-                const index1 = enemyBenchPlayers.indexOf(group);
-                const index2 = enemyBenchPlayers.indexOf(targetPlayer);
-
-                // ベンチ配列の順番を入れ替える
-                [enemyBenchPlayers[index1], enemyBenchPlayers[index2]] =
-                    [enemyBenchPlayers[index2], enemyBenchPlayers[index1]];
-
-            } else {
-
-                // ===================================
-                // ベンチとコートの選手を交換する場合
-                // ===================================
-
-                const otherX = targetPlayer.x();
-                const otherY = targetPlayer.y();
-
-                if (
-                    !group.getAttr("initialPlayer") &&
-                    (wasMyBench || wasEnemyBench) &&
-                    group.getAttr("resetX") === undefined
-                ) {
-                    group.setAttr("resetX", otherX);
-                    group.setAttr("resetY", otherY);
-                }
-
-                group.position({
-                    x: otherX,
-                    y: otherY
-                });
-
-                targetPlayer.position({
-                    x: startX,
-                    y: startY
-                });
-
-                myBenchPlayers = myBenchPlayers.filter(
-                    p => p !== group
-                );
-
-                enemyBenchPlayers = enemyBenchPlayers.filter(
-                    p => p !== group
-                );
-
-                if (wasMyBench || wasEnemyBench) {
-                    if (wasMyBench) {
-                        myBenchPlayers.push(targetPlayer);
-                    } else if (wasEnemyBench) {
-                        enemyBenchPlayers.push(targetPlayer);
-                    }
-                } else {
-                    myBenchPlayers = myBenchPlayers.filter(
-                        p => p !== targetPlayer
-                    );
-
-                    enemyBenchPlayers = enemyBenchPlayers.filter(
-                        p => p !== targetPlayer
-                    );
-
-                    if (wasMyBench) {
-                        myBenchPlayers.push(targetPlayer);
-                    } else if (wasEnemyBench) {
-                        enemyBenchPlayers.push(targetPlayer);
-                    }
-                }
+            // コートからベンチへ移動する場合、
+            // コートに出てくるベンチ選手にも元の所属を記録する
+            if (targetWasMyBench) {
+                targetPlayer.setAttr("resetBenchTeam", "my");
             }
 
+            if (targetWasEnemyBench) {
+                targetPlayer.setAttr("resetBenchTeam", "enemy");
+            }
+
+            // ベンチからコートへ入った選手の元のベンチを記録
+            if (wasMyBench) {
+                group.setAttr("resetBenchTeam", "my");
+            } else if (wasEnemyBench) {
+                group.setAttr("resetBenchTeam", "enemy");
+            }
+
+            // 追加選手のリセット位置を保存
+            if (
+                !group.getAttr("initialPlayer") &&
+                (wasMyBench || wasEnemyBench) &&
+                group.getAttr("resetX") === undefined
+            ) {
+                group.setAttr("resetX", otherX);
+                group.setAttr("resetY", otherY);
+            }
+
+            // ドラッグした選手を交換相手の位置へ移動
+            group.position({
+                x: otherX,
+                y: otherY
+            });
+
+            // 交換相手をドラッグ開始位置へ移動
+            targetPlayer.position({
+                x: startX,
+                y: startY
+            });
+
+            // 両選手をベンチ配列から一度削除
+            myBenchPlayers = myBenchPlayers.filter(p => p !== group);
+            enemyBenchPlayers = enemyBenchPlayers.filter(p => p !== group);
+
+            myBenchPlayers = myBenchPlayers.filter(p => p !== targetPlayer);
+            enemyBenchPlayers = enemyBenchPlayers.filter(p => p !== targetPlayer);
+
+            // ベンチからコートへ移動した場合
+            if (wasMyBench) {
+                myBenchPlayers.push(targetPlayer);
+
+            } else if (wasEnemyBench) {
+                enemyBenchPlayers.push(targetPlayer);
+
+            }
+
+            // コートからベンチへ移動した場合
+            else if (targetWasMyBench) {
+                myBenchPlayers.push(group);
+
+            } else if (targetWasEnemyBench) {
+                enemyBenchPlayers.push(group);
+            }
+            // ===================================
+            // 選手の所属レイヤーを切り替える
+            // ===================================
+
+            // ベンチからコートへ移動した場合
+            if (wasMyBench || wasEnemyBench) {
+                group.moveTo(courtLayer);
+                targetPlayer.moveTo(benchLayer);
+            }
+
+            // コートからベンチへ移動した場合
+            else if (targetWasMyBench || targetWasEnemyBench) {
+                group.moveTo(benchLayer);
+                targetPlayer.moveTo(courtLayer);
+            }
         } else {
 
-
             // ===================================
-            // ベンチからコートへ移動した場合
+            // ベンチ・コート間の移動処理
             // ===================================
 
-            if (wasMyBench && endX > 100) {
+            // ドラッグ終了位置がコート内か確認
+            const isInsideCourt = isPointInsideCourt(endX, endY);
+
+            if (wasMyBench && isInsideCourt) {
                 myBenchPlayers = myBenchPlayers.filter(
                     p => p !== group
                 );
+
+                // ベンチレイヤーからコートレイヤーへ移動
+                group.moveTo(courtLayer);
+
+                // ドラッグ終了位置を維持
+                group.position({
+                    x: endX,
+                    y: endY
+                });
             }
 
-            if (wasEnemyBench && endX < 1800) {
+            if (wasEnemyBench && isInsideCourt) {
                 enemyBenchPlayers = enemyBenchPlayers.filter(
                     p => p !== group
                 );
+
+                // ベンチレイヤーからコートレイヤーへ移動
+                group.moveTo(courtLayer);
+
+                // ドラッグ終了位置を維持
+                group.position({
+                    x: endX,
+                    y: endY
+                });
             }
 
+
+            // ===================================
+            // コートからベンチへ移動した場合
+            // ===================================
+
+            if (!wasMyBench && !wasEnemyBench) {
+
+                // 味方選手が味方ベンチに移動した場合
+                if (
+                    group.getAttr("team") === "my" &&
+                    endX < 270
+                ) {
+                    if (!myBenchPlayers.includes(group)) {
+                        myBenchPlayers.push(group);
+                    }
+                }
+
+                // 相手選手が相手ベンチに移動した場合
+                if (
+                    group.getAttr("team") === "enemy" &&
+                    endX > 1880
+                ) {
+                    if (!enemyBenchPlayers.includes(group)) {
+                        enemyBenchPlayers.push(group);
+                    }
+                }
+            }
+
+            // ===================================
             // 追加選手の最初のコート位置を保存
+            // ===================================
+
             const isOnBench =
                 myBenchPlayers.includes(group) ||
                 enemyBenchPlayers.includes(group);
 
-            // ベンチからコートへ移動した追加選手の位置を保存
             if (
                 !group.getAttr("initialPlayer") &&
                 !isOnBench &&
